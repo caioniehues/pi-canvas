@@ -5,13 +5,16 @@
  * Nothing here reaches into canvas: a test gives a message, renders it, and reads the lines a user would see.
  */
 import { createRequire } from "node:module";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   AssistantMessageComponent,
   getMarkdownTheme,
   initTheme,
   type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
-import { setCapabilities, setImageTranscoder } from "@earendil-works/pi-tui";
+import { type Component, setCapabilities, setImageTranscoder } from "@earendil-works/pi-tui";
 
 const ANSI =
   /\x1b\[[0-9;]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|\x1b[=>]/g;
@@ -126,10 +129,29 @@ export function setExpanded(component: object, expanded: boolean): void {
   (component as { setExpanded(expanded: boolean): void }).setExpanded(expanded);
 }
 
-/** What the extension factory returns for pi: the events it registered and the warnings it showed. */
+/** A command the extension registered: `/canvas` in canvas, and whatever a test invokes. */
+export interface FakeCommand {
+  readonly description?: string;
+  readonly handler: (args: string, ctx: unknown) => unknown;
+}
+
+/** The component factory pi's `ctx.ui.custom` takes, narrowed to what a test drives. */
+export type CustomFactory = (
+  tui: { requestRender(): void },
+  theme: unknown,
+  keybindings: unknown,
+  done: (result: unknown) => void,
+) => Component;
+
+/** What the extension factory returns for pi: the events and commands it registered, and what its UI showed. */
 export interface Loaded {
   readonly api: ExtensionAPI;
   readonly warnings: string[];
+  /** The agent directory this pi reads, which the test writes `canvas.json` into. */
+  readonly agentDir: string;
+  /** The context pi hands a command handler. */
+  readonly ctx: unknown;
+  command(name: string): FakeCommand | undefined;
   shutdown(): Promise<void>;
   start(): Promise<void>;
 }
@@ -139,7 +161,10 @@ export interface PiSettings {
   readonly terminal?: { readonly showImages?: boolean };
 }
 
-/** A pi run: one `on` registry, pi's settings and a UI that records warnings. */
+/**
+ * A pi run: one `on` and one command registry, pi's settings, a UI that records notifications, and an agent
+ * directory of its own, so once canvas reads `canvas.json` no test touches the user's file.
+ */
 export function fakePi(
   options: {
     readonly cwd?: string;
@@ -147,23 +172,38 @@ export function fakePi(
     readonly settings?: PiSettings;
     /** The theme the session reports, or undefined for a pi with no theme. */
     readonly theme?: unknown;
+    readonly mode?: "tui" | "rpc" | "json" | "print";
+    /** Drives `ctx.ui.custom`: the factory, run the way pi's own TUI runs it, until `done()` is called. */
+    readonly custom?: (factory: CustomFactory) => Promise<unknown>;
+    readonly agentDir?: string;
   } = {},
 ): Loaded {
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
+  const commands = new Map<string, FakeCommand>();
   const warnings: string[] = [];
+  const agentDir = options.agentDir ?? mkdtempSync(join(tmpdir(), "canvas-agent-"));
+  process.env.PI_CODING_AGENT_DIR = agentDir;
   const ctx = {
     cwd: options.cwd ?? process.cwd(),
+    mode: options.mode ?? "tui",
     ui: {
       notify: (message: string, type?: string) => {
         if (type === "warning") warnings.push(message);
       },
       getToolsExpanded: options.expanded ?? (() => false),
       theme: options.theme,
+      custom: (factory: CustomFactory) =>
+        options.custom === undefined
+          ? Promise.reject(new Error("fakePi: no custom UI driver"))
+          : options.custom(factory),
     },
   };
   const api = {
     on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
       handlers.set(name, [...(handlers.get(name) ?? []), handler]);
+    },
+    registerCommand: (name: string, command: FakeCommand) => {
+      commands.set(name, command);
     },
     getSettings: () => options.settings ?? {},
   } as unknown as ExtensionAPI;
@@ -173,6 +213,9 @@ export function fakePi(
   return {
     api,
     warnings,
+    agentDir,
+    ctx,
+    command: (name: string) => commands.get(name),
     shutdown: () => run("session_shutdown"),
     start: () => run("session_start"),
   };

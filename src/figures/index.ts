@@ -7,6 +7,7 @@
  */
 import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { DARK_PALETTE, type ChartPalette, chartPalette } from "../chart/palette.ts";
+import { type Settings, readSettings, settingsPath } from "../settings.ts";
 import { type FigureInternals, checkInternals, piInternals } from "./internals.ts";
 import { bindFigures, installFiguresPatch, watchFiguresExpanded } from "./patch.ts";
 import { makeHook } from "./plan.ts";
@@ -18,6 +19,13 @@ export interface FiguresOptions {
 
 export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) => void {
   return (pi) => {
+    // The settings are read once at load and kept current by "/canvas", so a change applies to the next reply; a hand
+    // edit of the file takes effect at the next "/reload".
+    const loaded = readSettings();
+    const path = settingsPath();
+    let settings: Settings = loaded.settings;
+    // One warning for a bad file, however many sessions this process starts.
+    let warned = false;
     const internals: FigureInternals = { ...piInternals(), ...options.internals };
     const report = checkInternals(internals);
     if (!report.ok || !installFiguresPatch(internals)) {
@@ -41,10 +49,18 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
         internals,
         () => cwd,
         () => images,
+        () => settings.figures,
         currentPalette(pi),
       ),
     );
     pi.on("session_start", (_event, ctx) => {
+      if (loaded.invalid && !warned) {
+        warned = true;
+        ctx.ui.notify(
+          `canvas: ${path} has an invalid value, so canvas uses the defaults`,
+          "warning",
+        );
+      }
       cwd = ctx.cwd;
       images = pi.getSettings().terminal?.showImages ?? true;
       stopWatching?.();
