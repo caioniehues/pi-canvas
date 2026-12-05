@@ -17,10 +17,12 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 
 ## Pictures in the terminal
 
-- `terminal-image.js:60`: `TERM_PROGRAM=rex` is detected as `images: "kitty"`.
+- `terminal-image.js:60`: `TERM_PROGRAM=rex` is detected as `images: "kitty"`. Lines 46–47: under `TMUX` (or `TERM=tmux…`) pi always returns `images: null`, so an end-to-end check that needs pictures forces the capability with `PI_IMAGE_PROTOCOL=kitty` (read at line 115).
 - `terminal-image.js`: `getCapabilities` (129), `setCapabilities` (156; tests force a capability with it), `getCellDimensions` (10), `allocateImageId` (210), `encodeKitty` (215), `calculateImageRows` (456), `getImageDimensions` (570), `renderImage` (585). These are exported from the pi-tui root (`index.js:46`), with `Image` (`index.js:12`). `isImageLine` (161) is **not** exported; a picture line is one that contains `\x1b_G` or `\x1b]1337;File=`.
 - `components/image.js:52`: `Image.render(width)` returns the Kitty sequence on the first line and `rows - 1` empty lines, so the TUI reserves the picture's height. It caps width at `maxWidthCells` (default 60, and at `width - 2`); pass a larger value for **Figures**. A Figure passes `maxWidthCells: 100` and `maxHeightCells: 30` (line 59) and lets pi fit the aspect ratio. `Image` draws its text fallback only when `renderImage` returns nothing, which a PNG never does when the capability has images.
 - `components/markdown.js:334`: `Markdown` passes image lines through unwrapped and splits them on newlines.
+- `core/settings-manager.js:932`: `getTerminalCapabilityOverrides()` turns `terminal.images: false` into `images: null`; that is pi's own switch for pictures, and canvas only sees it through the capability. Lines 941–943: `terminal.showImages` (default `true`) is a separate opt-out that pi applies to tool output, so canvas reads it itself and keeps the fence code when it is false.
+- `pi.getSettings()` throws during extension loading (`core/extensions/loader.js:132`, "Extension runtime not initialized"), so canvas reads `terminal.showImages` in its `session_start` handler.
 
 ## Tool calls (what cards draw)
 

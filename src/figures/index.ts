@@ -15,6 +15,18 @@ export interface FiguresOptions {
   readonly internals?: Partial<FigureInternals>;
 }
 
+/**
+ * pi's `terminal.showImages` (default true), read when the session starts: pi has no settings during extension load,
+ * so a reply drawn before then keeps images on. The capability still decides on its own.
+ */
+function showImages(pi: ExtensionAPI): () => boolean {
+  let enabled = true;
+  pi.on("session_start", () => {
+    enabled = pi.getSettings().terminal?.showImages ?? true;
+  });
+  return () => enabled;
+}
+
 export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) => void {
   return (pi) => {
     const internals: FigureInternals = { ...piInternals(), ...options.internals };
@@ -29,7 +41,7 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
       });
       return;
     }
-    const dispose = bindFigures(makeHook(internals));
+    const dispose = bindFigures(makeHook(internals, showImages(pi)));
     pi.on("session_shutdown", () => {
       dispose();
     });

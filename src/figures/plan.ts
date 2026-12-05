@@ -30,12 +30,14 @@ function explanation(error: string): string {
   return `\`svg: ${error.replaceAll("`", "'")}\``;
 }
 
-export function makeHook(internals: FigureInternals): FiguresHook {
+export function makeHook(internals: FigureInternals, showImages: () => boolean): FiguresHook {
   return {
     segments(text: string): readonly Segment[] {
       const blocks = splitFences(text);
       if (!blocks.some((block) => block.kind === "svg")) return [{ kind: "markdown", text }];
-      if (!internals.getCapabilities().images) return [{ kind: "markdown", text }];
+      if (!internals.getCapabilities().images || !showImages()) {
+        return [{ kind: "markdown", text }];
+      }
       const options = rasterOptions(internals);
       const segments: Segment[] = [];
       for (const block of blocks) {
