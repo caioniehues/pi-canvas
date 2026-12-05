@@ -7,6 +7,7 @@
 import type { ToolRendererResolver, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import type { CardsSettings } from "../settings.ts";
 import { type CardBuilder, createCardRenderers } from "./card.ts";
+import { CODEMODE_TOOL_NAME } from "./codemode/extension.ts";
 import { bashCard } from "./tools/bash.ts";
 import { editCard } from "./tools/edit.ts";
 import { createGenericCard } from "./tools/generic.ts";
@@ -29,7 +30,10 @@ const CARDS: Record<string, CardBuilder> = {
 const MCP_PREFIX = "mcp__";
 
 /** Builds the renderer canvas registers with `pi.registerToolRenderer`. */
-export function createResolver(settings: () => CardsSettings): ToolRendererResolver {
+export function createResolver(
+  settings: () => CardsSettings,
+  codemode: CardBuilder,
+): ToolRendererResolver {
   const cache = new Map<string, ToolRenderers>();
   const cached = (toolName: string, build: () => ToolRenderers): ToolRenderers => {
     let renderers = cache.get(toolName);
@@ -43,6 +47,10 @@ export function createResolver(settings: () => CardsSettings): ToolRendererResol
     // The settings are read on every resolution, so a change made while pi runs reaches the next row.
     const current = settings();
     if (!current.enabled || current.exclude.includes(toolName)) return next();
+    // The codemode card needs the live call state, so the extension builds it once and hands it in.
+    if (toolName === CODEMODE_TOOL_NAME) {
+      return cached(toolName, () => createCardRenderers(codemode));
+    }
     const build = CARDS[toolName];
     if (build !== undefined) return cached(toolName, () => createCardRenderers(build));
     if (toolName.startsWith(MCP_PREFIX)) {

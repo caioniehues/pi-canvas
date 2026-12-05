@@ -7,6 +7,7 @@
  * are the ones `canvas.json` holds, shared with the figures entry so `/canvas` reaches both.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { createCodemode } from "./src/cards/codemode/extension.ts";
 import { createResolver } from "./src/cards/index.ts";
 import { setCardGlyphMode } from "./src/cards/symbols.ts";
 import { settingsStore, warnInvalid } from "./src/settings.ts";
@@ -15,7 +16,12 @@ export function makeCards(): (pi: ExtensionAPI) => void {
   return (pi) => {
     const store = settingsStore();
     setCardGlyphMode(store.current().cards.icons);
-    pi.registerToolRenderer(createResolver(() => store.current().cards));
+    pi.registerToolRenderer(
+      createResolver(
+        () => store.current().cards,
+        createCodemode(pi, () => store.current().cards.enabled),
+      ),
+    );
     pi.on("session_start", (_event, ctx) =>
       warnInvalid(store, (message) => ctx.ui.notify(message, "warning")),
     );

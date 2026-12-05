@@ -65,7 +65,7 @@ export function plain(lines: readonly string[]): string {
   return lines.map((line) => stripVTControlCharacters(line).trimEnd()).join("\n");
 }
 
-/** The tool renderer the extension registered with pi, and a lookup that fails for a tool canvas must draw. */
+/** The tool renderer the extension registered with pi, the events it subscribed to, and a lookup by tool name. */
 export interface Loaded {
   renderer: ToolRendererResolver;
   /** The agent directory this load reads, which the test writes `canvas.json` into. */
@@ -73,7 +73,10 @@ export interface Loaded {
   /** The warnings the entry showed at session start. */
   warnings: string[];
   card(toolName: string): ToolRenderers;
+  /** Fires `session_start`, as pi does once the session is ready. */
   start(): Promise<void>;
+  /** Fires one pi event the extension subscribed to, with the session context pi gives it. */
+  emit(name: string, event: unknown): Promise<void>;
 }
 
 /** Where a load reads `canvas.json`, and a file to write there before the entry loads. */
@@ -93,15 +96,25 @@ export function loadCards(options: LoadOptions = {}): Loaded {
     writeFileSync(join(agentDir, "canvas.json"), JSON.stringify(options.canvas));
   }
   let resolver: ToolRendererResolver | undefined;
-  const handlers: ((event: unknown, ctx: unknown) => unknown)[] = [];
+  const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
   const warnings: string[] = [];
+  const ctx = {
+    cwd: "/project",
+    mode: "tui",
+    ui: {
+      notify: (message: string, type?: string) => {
+        if (type === "warning") warnings.push(message);
+      },
+    },
+  };
   const api = {
     on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
-      if (name === "session_start") handlers.push(handler);
+      handlers.set(name, [...(handlers.get(name) ?? []), handler]);
     },
     registerToolRenderer: (value: ToolRendererResolver) => {
       resolver = value;
     },
+    getActiveTools: () => ["codemode"],
   } as unknown as ExtensionAPI;
   makeCards()(api);
   if (resolver === undefined) throw new Error("cards registered no tool renderer");
@@ -116,14 +129,10 @@ export function loadCards(options: LoadOptions = {}): Loaded {
       return renderers;
     },
     start: async () => {
-      const ctx = {
-        ui: {
-          notify: (message: string, type?: string) => {
-            if (type === "warning") warnings.push(message);
-          },
-        },
-      };
-      for (const handler of handlers) await handler({}, ctx);
+      for (const handler of handlers.get("session_start") ?? []) await handler({}, ctx);
+    },
+    emit: async (name, event) => {
+      for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
     },
   };
 }
@@ -139,7 +148,9 @@ export interface Row {
   expanded: boolean;
   outputPad: number;
   durationMs?: number | undefined;
-  result?: { content: { type: "text"; text: string }[]; details?: unknown } | undefined;
+  result?:
+    | { content: { type: "text"; text: string }[]; details?: unknown; nestedCalls?: unknown }
+    | undefined;
   /** Redraws the card asked for since it was built, as pi counts them. */
   invalidations: number;
   callComponent?: Component | undefined;
@@ -174,6 +185,7 @@ export function running(args: unknown, partial?: string): Row {
 export interface SettledOptions {
   isError?: boolean;
   details?: unknown;
+  nestedCalls?: unknown;
   durationMs?: number;
   expanded?: boolean;
 }
@@ -185,7 +197,11 @@ export function settled(args: unknown, output: string, options: SettledOptions =
   row.isError = options.isError ?? false;
   row.durationMs = options.durationMs;
   row.expanded = options.expanded ?? false;
-  row.result = { content: [text(output)], details: options.details };
+  row.result = {
+    content: [text(output)],
+    details: options.details,
+    nestedCalls: options.nestedCalls,
+  };
   return row;
 }
 
@@ -219,8 +235,14 @@ export function draw(renderers: ToolRenderers, row: Row, width = 60): string[] {
   const call = renderers.renderCall?.(row.args, theme, context(row, row.callComponent));
   if (call !== undefined) row.callComponent = call;
   if (row.result) {
+    // pi hands the whole tool result message to the renderer, `nestedCalls` included.
+    type Result = Parameters<NonNullable<ToolRenderers["renderResult"]>>[0];
     const result = renderers.renderResult?.(
-      { content: row.result.content, details: row.result.details },
+      {
+        content: row.result.content,
+        details: row.result.details,
+        nestedCalls: row.result.nestedCalls,
+      } as Result,
       { expanded: row.expanded, isPartial: row.isPartial },
       theme,
       context(row, row.resultComponent),

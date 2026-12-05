@@ -22,6 +22,8 @@ import { cardGlyphEpoch } from "./symbols.ts";
 export interface CardResult {
   content: ReadonlyArray<{ type: string; text?: string }>;
   details: unknown;
+  /** The bounded record of the calls a tool made, which a codemode script's result message carries. */
+  nestedCalls?: unknown;
 }
 
 /** What a card spec gets to build its snapshot from. */
@@ -105,7 +107,11 @@ const STALE_MS = 5_000;
 
 const renderResult: RenderResult = (result, _options, _theme, context) => {
   const state = rowState(context);
-  state.result = { content: result.content, details: result.details };
+  state.result = {
+    content: result.content,
+    details: result.details,
+    nestedCalls: (result as { nestedCalls?: unknown }).nestedCalls,
+  };
   state.view = viewOf(context);
   state.version = (state.version ?? 0) + 1;
   // The card drawn by renderCall shows the result, so this slot stays empty.
