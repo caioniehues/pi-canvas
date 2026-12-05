@@ -2,8 +2,8 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, fgOf, loadCards, newRow, plain, type Row, text } from "./test-support.ts";
 
-const resolve = loadCards();
-const bash = resolve("bash");
+const { card } = loadCards();
+const bash = card("bash");
 
 function running(args: unknown, partial?: string): Row {
   const row = newRow(args);
@@ -87,5 +87,37 @@ describe("bash card", () => {
     const expanded = plain(draw(bash, row, 80));
     for (const number of [1, 15, 30]) expect(expanded).toContain(`line ${number}`);
     expect(expanded).not.toContain("earlier lines");
+  });
+
+  it("draws a failed call with a red border and its exit code", () => {
+    const row = settled(
+      { command: "tsc", timeout: 120 },
+      "error TS2339\n\nCommand exited with code 2",
+      {
+        isError: true,
+        durationMs: 5_120,
+      },
+    );
+    const lines = draw(bash, row, 80);
+    const drawn = plain(lines);
+
+    expect(drawn.split("\n")[0]).toContain("✘ Bash");
+    expect(lines[0]).toContain(fgOf("error"));
+    expect(drawn).toContain("error TS2339");
+    expect(drawn).not.toContain("Command exited");
+    expect(drawn.split("\n").at(-1)).toContain("Wall: 5.12s · Timeout: 120s · Exit: 2");
+  });
+
+  it("draws a warning in yellow when the command was aborted", () => {
+    const row = settled({ command: "make watch" }, "building\n\nCommand aborted", {
+      isError: true,
+    });
+    const lines = draw(bash, row, 80);
+    const drawn = plain(lines);
+
+    expect(drawn.split("\n")[0]).toContain("⚠ Bash");
+    expect(lines[0]).toContain(fgOf("warning"));
+    expect(drawn).toContain("building");
+    expect(drawn.split("\n").at(-1)).toContain("aborted");
   });
 });
