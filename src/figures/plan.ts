@@ -8,6 +8,7 @@
  */
 import { DARK_PALETTE, type ChartPalette } from "../chart/palette.ts";
 import { parseChartFence } from "../chart/parse.ts";
+import { findTables, parseTableChart } from "../chart/table.ts";
 import type { ChartSpec } from "../chart/spec.ts";
 import { chartSvg } from "../chart/svg.ts";
 import { chartText } from "../chart/unicode.ts";
@@ -163,6 +164,35 @@ function imageSegment(
   };
 }
 
+/** A Markdown run, with a Table chart after each table that qualifies and is drawn. */
+function markdownSegments(
+  text: string,
+  tableCharts: boolean,
+  internals: FigureInternals,
+  options: RasterOptions,
+  palette: ChartPalette,
+): readonly Segment[] {
+  const tables = tableCharts ? findTables(text) : [];
+  if (tables.length === 0) return [{ kind: "markdown", text }];
+  const lines = text.split("\n");
+  const segments: Segment[] = [];
+  let from = 0;
+  for (const table of tables) {
+    const spec = parseTableChart(table.markdown);
+    if (spec === undefined) continue;
+    const svg = chartSvg(spec, palette);
+    const raster = rasterizeSvg(svg, options);
+    if (!raster.ok) continue;
+    // The table stays in the reply; the chart is drawn after the row that ends it.
+    segments.push({ kind: "markdown", text: lines.slice(from, table.end + 1).join("\n") });
+    segments.push(figure(raster.base64, svg, table.markdown, internals));
+    from = table.end + 1;
+  }
+  if (from === 0) return [{ kind: "markdown", text }];
+  segments.push({ kind: "markdown", text: lines.slice(from).join("\n") });
+  return segments;
+}
+
 export function makeHook(
   internals: FigureInternals,
   cwd: () => string,
@@ -170,21 +200,29 @@ export function makeHook(
   palette: () => ChartPalette = () => DARK_PALETTE,
 ): FiguresHook {
   return {
-    segments(text: string): readonly Segment[] {
+    segments(text: string, complete: boolean): readonly Segment[] {
       // Most replies hold neither, and this runs on every streaming update.
-      if (!text.includes("![") && !/(?:`{3,}|~{3,})/.test(text))
+      if (
+        !text.includes("![") &&
+        !/(?:`{3,}|~{3,})/.test(text) &&
+        !(complete && text.includes("|"))
+      )
         return [{ kind: "markdown", text }];
       // pi's own `terminal.showImages` opt-out, which pi applies to tool output only.
       const pictures = Boolean(internals.getCapabilities().images) && showImages();
+      // A Table chart is drawn only once the reply is complete, so a growing table never redraws its chart.
+      const tableCharts = complete && pictures;
       const options = rasterOptions(internals);
       const segments: Segment[] = [];
       for (const block of splitFences(text)) {
         if (block.kind === "markdown") {
           for (const run of splitImages(block.text)) {
+            if (run.kind === "image") {
+              segments.push(imageSegment(run, cwd(), internals, pictures));
+              continue;
+            }
             segments.push(
-              run.kind === "text"
-                ? { kind: "markdown", text: run.text }
-                : imageSegment(run, cwd(), internals, pictures),
+              ...markdownSegments(run.text, tableCharts, internals, options, palette()),
             );
           }
           continue;
