@@ -1,4 +1,3 @@
-// oxlint-disable eslint/no-control-regex -- a card restores its background after every reset sequence it draws
 /**
  * One card per tool call: the call and its result drawn together in a single frame, with a live spinner and timer.
  *
@@ -12,9 +11,10 @@ import {
   type CardState,
   type FrameSection,
   frameContentWidth,
+  paintBackground,
   renderFrame,
-  stateBg,
 } from "./frame.ts";
+import { isRecord } from "./format.ts";
 import { renderStatusLine, type StatusIcon, type StatusLineOptions } from "./status-line.ts";
 import { cardGlyphEpoch } from "./symbols.ts";
 
@@ -125,7 +125,7 @@ export function createCardRenderers(build: CardBuilder): ToolRenderers {
     state.view = viewOf(context);
     state.invalidate = context.invalidate;
     state.version = (state.version ?? 0) + 1;
-    tick(state, context);
+    updateTimers(state, context);
     return context.lastComponent instanceof Card
       ? context.lastComponent
       : new Card(state, build, theme);
@@ -154,7 +154,7 @@ function viewOf(context: Context): View {
 }
 
 /** Starts the row's clock and redraw timer while the call runs, and stops both once it settles. */
-function tick(state: RowState, context: Context): void {
+function updateTimers(state: RowState, context: Context): void {
   const now = Date.now();
   // A row first drawn settled, as after a reload, has no clock of its own: its time comes from the result.
   if (context.executionStarted && context.isPartial) state.startedAt ??= now;
@@ -190,10 +190,6 @@ function elapsedOf(view: View, state: RowState): number | undefined {
   if (!view.isPartial && view.durationMs !== undefined) return view.durationMs;
   if (state.startedAt === undefined) return undefined;
   return (state.endedAt ?? Date.now()) - state.startedAt;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 const DEFAULT_ICON: Record<CardState, StatusIcon> = {
@@ -297,12 +293,9 @@ class Card implements Component {
       rows.push(...section.lines.flatMap((line) => line.split("\n")));
     }
     if (snapshot.footerMeta) rows.push(snapshot.footerMeta);
-    const bg = this.theme.getBgAnsi(stateBg(state));
-    return rows
+    const padded = rows
       .flatMap((row) => wrapTextWithAnsi(row.replace(/\t/g, "   ").trimEnd(), width))
-      .map((row) => {
-        const padded = `${row}${" ".repeat(Math.max(0, width - visibleWidth(row)))}`;
-        return `${bg}${padded.replace(/\x1b\[(?:0|49)?m/g, (reset) => `${reset}${bg}`)}\x1b[49m`;
-      });
+      .map((row) => `${row}${" ".repeat(Math.max(0, width - visibleWidth(row)))}`);
+    return paintBackground(padded, this.theme, state);
   }
 }

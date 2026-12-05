@@ -4,6 +4,7 @@
 import { highlightCode, renderDiff } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { CardBuilder, CardInput } from "../card.ts";
+import { isRecord } from "../format.ts";
 import type { FrameSection } from "../frame.ts";
 import { formatDuration, plural } from "../format.ts";
 import { formatOutputPane } from "../output-pane.ts";
@@ -220,10 +221,6 @@ function highlightScript(code: string): string[] {
   } catch {
     return clean.split("\n");
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function fromRecord(record: NestedCalls): Action[] {

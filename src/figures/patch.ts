@@ -102,7 +102,7 @@ interface PlannedFigure {
   readonly create: () => Component;
 }
 
-interface Plan {
+interface PlannedReply {
   readonly message: unknown;
   readonly figures: readonly PlannedFigure[];
 }
@@ -123,7 +123,11 @@ const figureSlots = new WeakMap<object, FigureSlot[]>();
  * Cuts the reply's text blocks down to their Markdown runs. Each Figure records the run it follows, counted across the
  * whole message, because that is the order in which pi adds the Markdown children.
  */
-function plan(message: unknown, hook: FiguresHook, complete: boolean): Plan | undefined {
+function planFigures(
+  message: unknown,
+  hook: FiguresHook,
+  complete: boolean,
+): PlannedReply | undefined {
   const content = (message as { content?: readonly unknown[] } | undefined)?.content;
   if (!Array.isArray(content)) return undefined;
   const blocks: unknown[] = [];
@@ -256,7 +260,7 @@ export function installFiguresPatch(internals: FigureInternals): boolean {
     const hook = state.hook;
     // pi keeps its own streaming flag when the caller names none, as the constructor and invalidate do.
     const complete = !(isStreaming ?? this.isStreaming === true);
-    const planned = hook === undefined ? undefined : plan(message, hook, complete);
+    const planned = hook === undefined ? undefined : planFigures(message, hook, complete);
     if (planned === undefined) return original.call(this, message, isStreaming);
     const result = original.call(this, planned.message, isStreaming);
     // pi hands the message back on invalidate and on a width change, so it must keep the whole reply.

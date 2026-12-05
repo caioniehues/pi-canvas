@@ -1,7 +1,8 @@
-// Short text helpers shared by the tool cards.
+// Small helpers shared by the cards: durations, paths, plurals, tool names and the shape of an arguments object.
 
 import { homedir } from "node:os";
 import { isAbsolute, relative } from "node:path";
+import { TEXT } from "./symbols.ts";
 
 /** Duration as `0.18s` below ten seconds, `12.5s` below a minute, then `1m 30s` and `2h 3m`. */
 export function formatDuration(ms: number): string {
@@ -22,6 +23,19 @@ export function displayPath(path: string, cwd: string): string {
   const home = homedir();
   if (path === home || path.startsWith(`${home}/`)) return `~${path.slice(home.length)}`;
   return path;
+}
+
+/** A plain object, as JSON and tool arguments hold them; arrays and null are not one. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** `mcp__server__tool` reads as `server › tool`; every other tool keeps its name. */
+export function displayName(toolName: string): string {
+  const [prefix, server, ...tool] = toolName.split("__");
+  return prefix === "mcp" && server && tool.length > 0
+    ? `${server}${TEXT.chevron}${tool.join("__")}`
+    : toolName;
 }
 
 /** `1 match`, `2 matches`. */

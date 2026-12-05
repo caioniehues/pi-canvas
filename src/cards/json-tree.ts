@@ -2,6 +2,7 @@
 
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
+import { isRecord } from "./format.ts";
 import { TEXT, TREE } from "./symbols.ts";
 
 /** Bounds of a JSON tree. */
@@ -39,10 +40,6 @@ export function clipText(text: string, maxWidth: number): string {
     result += char;
   }
   return `${result}${ellipsis}`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /** A scalar as one short line; containers become their size. */

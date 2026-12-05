@@ -2,6 +2,7 @@
 
 import { homedir } from "node:os";
 import { stripVTControlCharacters } from "node:util";
+import { displayName } from "../format.ts";
 import { TEXT } from "../symbols.ts";
 
 const SCRIPT_HEADER = /^Script (completed|failed)\nWall time ([\d.]+) seconds\nOutput:\n$/;
@@ -97,14 +98,6 @@ function describeRange(args: Record<string, unknown>): string {
   const limit = Number(args.limit);
   const offset = Number(args.offset);
   return limit && offset ? `:${offset}-${offset + limit - 1}` : `:${args.offset}`;
-}
-
-/** `mcp__server__tool` reads as `server › tool`. */
-export function displayName(name: string): string {
-  const [prefix, server, ...tool] = name.split("__");
-  return prefix === "mcp" && server && tool.length > 0
-    ? `${server}${TEXT.chevron}${tool.join("__")}`
-    : name;
 }
 
 function summarizeFields(args: Record<string, unknown>, cwd: string): string {

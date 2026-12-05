@@ -11,6 +11,7 @@ import {
   type JsonTree,
   renderJsonTree,
 } from "../json-tree.ts";
+import { displayName } from "../format.ts";
 import { formatOutputPane } from "../output-pane.ts";
 import { TEXT } from "../symbols.ts";
 import { lines, resultText } from "./common.ts";
@@ -23,16 +24,8 @@ const JSON_TREE_MAX_CHARS = 64 * 1024;
 // Integers this long may not survive a round trip through a double, so they keep the raw view.
 const UNSAFE_INTEGER = /(?<![\w.])-?\d{16,}(?![\w.])/;
 
-/** `mcp__perplexity__search` reads as `perplexity › search`; every other tool keeps its name. */
-export function displayName(toolName: string): string {
-  const [prefix, server, ...tool] = toolName.split("__");
-  return prefix === "mcp" && server && tool.length > 0
-    ? `${server}${TEXT.chevron}${tool.join("__")}`
-    : toolName;
-}
-
 /** The result as JSON when it can be drawn as a tree without losing anything the raw text shows. */
-export function parseTreeJson(text: string): unknown {
+function parseTreeJson(text: string): unknown {
   const trimmed = text.trim();
   if (
     !(trimmed.startsWith("{") || trimmed.startsWith("[")) ||

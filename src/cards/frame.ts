@@ -105,9 +105,17 @@ export function renderFrame(options: FrameOptions, theme: Theme): string[] {
       ? lines.map((line) => truncateToWidth(line, width, ""))
       : lines;
   if (!options.applyBg || !options.state) return clipped;
-  const bgAnsi = theme.getBgAnsi(stateBg(options.state));
-  // Inner resets would clear the card's background mid-line, so each one restores it.
-  return clipped.map(
+  return paintBackground(clipped, theme, options.state);
+}
+
+/** Paint a state's background behind every row; an inner reset would clear it mid-line, so each one restores it. */
+export function paintBackground(
+  lines: readonly string[],
+  theme: Theme,
+  state: CardState,
+): string[] {
+  const bgAnsi = theme.getBgAnsi(stateBg(state));
+  return lines.map(
     (line) =>
       `${bgAnsi}${line.replace(/\x1b\[(?:0|49)?m/g, (reset) => `${reset}${bgAnsi}`)}\x1b[49m`,
   );
