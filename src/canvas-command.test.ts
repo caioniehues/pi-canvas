@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { ToolRenderers } from "@earendil-works/pi-coding-agent";
 import { Text, type Component } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { makeCards } from "../cards.ts";
 import { makeFigures } from "./figures/index.ts";
 import { setCardGlyphMode } from "./cards/symbols.ts";
 import { draw as drawCard, loadCards, plain as plainCard, settled } from "./cards/test-support.ts";
@@ -176,5 +177,58 @@ describe("/canvas", () => {
     makeFigures()(loaded.api);
     await loaded.command("canvas")?.handler("", loaded.ctx);
     expect(menu.lines(100)).toEqual([]);
+  });
+});
+
+describe("the /canvas command", () => {
+  let loads: Loaded[] = [];
+
+  afterEach(async () => {
+    for (const load of loads) await load.shutdown();
+    loads = [];
+  });
+
+  /** A fresh pi, with one agent directory so a test's canvas.json stays its own. */
+  function pi(): Loaded {
+    const load = fakePi();
+    loads.push(load);
+    return load;
+  }
+
+  it("registers once when both entries load together", () => {
+    const run = pi();
+    makeFigures()(run.api);
+    makeCards()(run.api);
+
+    expect(run.registeredCommands).toEqual(["canvas"]);
+    expect(run.command("canvas")).toBeDefined();
+  });
+
+  it("registers from the cards entry alone, so a cards-only setup has the menu", () => {
+    const run = pi();
+    makeCards()(run.api);
+
+    expect(run.registeredCommands).toEqual(["canvas"]);
+    expect(run.command("canvas")).toBeDefined();
+  });
+
+  it("registers from the figures entry alone", () => {
+    const run = pi();
+    makeFigures()(run.api);
+
+    expect(run.registeredCommands).toEqual(["canvas"]);
+  });
+
+  it("registers once again after a reload, which makes a new load", async () => {
+    const first = pi();
+    makeFigures()(first.api);
+    await first.shutdown();
+
+    const second = pi();
+    makeFigures()(second.api);
+    makeCards()(second.api);
+
+    expect(first.registeredCommands).toEqual(["canvas"]);
+    expect(second.registeredCommands).toEqual(["canvas"]);
   });
 });

@@ -151,6 +151,8 @@ export interface Loaded {
   readonly agentDir: string;
   /** The context pi hands a command handler. */
   readonly ctx: unknown;
+  /** Every command name the entry asked pi to register, in order: pi renames a duplicate, so a test counts them. */
+  readonly registeredCommands: readonly string[];
   command(name: string): FakeCommand | undefined;
   shutdown(): Promise<void>;
   start(): Promise<void>;
@@ -183,6 +185,7 @@ export function fakePi(
 ): Loaded {
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
   const commands = new Map<string, FakeCommand>();
+  const registeredCommands: string[] = [];
   const warnings: string[] = [];
   const agentDir = options.agentDir ?? mkdtempSync(join(tmpdir(), "canvas-agent-"));
   process.env.PI_CODING_AGENT_DIR = agentDir;
@@ -206,8 +209,11 @@ export function fakePi(
       handlers.set(name, [...(handlers.get(name) ?? []), handler]);
     },
     registerCommand: (name: string, command: FakeCommand) => {
+      registeredCommands.push(name);
       commands.set(name, command);
     },
+    // A seam A test draws replies, not tool rows; the cards harness registers the renderer it drives.
+    registerToolRenderer: () => {},
     getSettings: () => options.settings ?? {},
   } as unknown as ExtensionAPI;
   const run = async (name: string, event: unknown = {}) => {
@@ -218,6 +224,7 @@ export function fakePi(
     warnings,
     agentDir,
     ctx,
+    registeredCommands,
     command: (name: string) => commands.get(name),
     shutdown: () => run("session_shutdown"),
     start: () => run("session_start"),

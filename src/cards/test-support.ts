@@ -72,6 +72,8 @@ export interface Loaded {
   agentDir: string;
   /** The warnings the entry showed at session start. */
   warnings: string[];
+  /** Every command name the entry asked pi to register, in order. */
+  registeredCommands: readonly string[];
   card(toolName: string): ToolRenderers;
   /** Fires `session_start`, as pi does once the session is ready. */
   start(): Promise<void>;
@@ -97,6 +99,7 @@ export function loadCards(options: LoadOptions = {}): Loaded {
   }
   let resolver: ToolRendererResolver | undefined;
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
+  const registeredCommands: string[] = [];
   const warnings: string[] = [];
   const ctx = {
     cwd: "/project",
@@ -114,6 +117,9 @@ export function loadCards(options: LoadOptions = {}): Loaded {
     registerToolRenderer: (value: ToolRendererResolver) => {
       resolver = value;
     },
+    registerCommand: (name: string) => {
+      registeredCommands.push(name);
+    },
     getActiveTools: () => ["codemode"],
   } as unknown as ExtensionAPI;
   makeCards()(api);
@@ -123,6 +129,7 @@ export function loadCards(options: LoadOptions = {}): Loaded {
     renderer: registered,
     agentDir,
     warnings,
+    registeredCommands,
     card: (toolName) => {
       const renderers = registered(toolName, () => undefined);
       if (renderers === undefined) throw new Error(`${toolName} resolved to no card`);

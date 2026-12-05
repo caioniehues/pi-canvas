@@ -104,7 +104,8 @@ function parseCards(value: unknown): CardsSettings | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const record = value as Record<string, unknown>;
   const enabled = boolean(record["enabled"], true);
-  const icons = iconMode(record["icons"]);
+  const icons =
+    record["icons"] === undefined ? DEFAULTS.cards.icons : parseIconMode(record["icons"]);
   const exclude = toolNames(record["exclude"]);
   if (enabled === undefined || icons === undefined || exclude === undefined) return undefined;
   return { enabled, icons, exclude };
@@ -123,9 +124,8 @@ function rows(value: unknown, fallback: number): number | undefined {
   return value >= 1 && value <= MAX_ROWS_LIMIT ? value : undefined;
 }
 
-/** One of the three card glyph sets, `unicode` when absent. */
-function iconMode(value: unknown): CardIconMode | undefined {
-  if (value === undefined) return DEFAULTS.cards.icons;
+/** One of the three card glyph sets, or undefined when the value names none. */
+export function parseIconMode(value: unknown): CardIconMode | undefined {
   return value === "unicode" || value === "nerd" || value === "ascii" ? value : undefined;
 }
 

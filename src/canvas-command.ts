@@ -5,11 +5,11 @@
  * and applies the value at once, and `tui.requestRender()` redraws. In a mode with no settings UI the command does
  * nothing: print, JSON and RPC runs have no menu.
  */
-import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { getSettingsListTheme } from "@earendil-works/pi-coding-agent";
 import { SettingsList, type SettingItem } from "@earendil-works/pi-tui";
 import { setCardGlyphMode } from "./cards/symbols.ts";
-import type { CardIconMode, Settings, SettingsStore } from "./settings.ts";
+import { parseIconMode, type Settings, type SettingsStore } from "./settings.ts";
 
 /** The rows `/canvas` shows. */
 function rows(settings: Settings): SettingItem[] {
@@ -52,11 +52,6 @@ function rows(settings: Settings): SettingItem[] {
   ];
 }
 
-/** A row value as one of the three glyph sets; a value no row offers leaves the unicode set. */
-function iconMode(value: string): CardIconMode {
-  return value === "nerd" || value === "ascii" ? value : "unicode";
-}
-
 /** One row's value applied to the settings. An unknown row leaves them as they are. */
 export function setSetting(settings: Settings, id: string, value: string): Settings {
   switch (id) {
@@ -68,11 +63,44 @@ export function setSetting(settings: Settings, id: string, value: string): Setti
       return { ...settings, figures: { ...settings.figures, maxRows: Number(value) } };
     case "cards.enabled":
       return { ...settings, cards: { ...settings.cards, enabled: value === "true" } };
-    case "cards.icons":
-      return { ...settings, cards: { ...settings.cards, icons: iconMode(value) } };
+    case "cards.icons": {
+      const icons = parseIconMode(value);
+      return icons === undefined ? settings : { ...settings, cards: { ...settings.cards, icons } };
+    }
     default:
       return settings;
   }
+}
+
+/**
+ * Registers `/canvas` for a load. Both entries call this, and pi renames a second command to `canvas:1`, so the slot
+ * keeps one registration per process: it lives on `globalThis` because pi loads each entry as its own module graph. A
+ * `/reload` emits `session_shutdown` to the old load and then loads new entries in the same process, so the slot gives
+ * the new load a registration of its own.
+ */
+const SLOT = Symbol.for("pi-canvas.canvas-command");
+
+interface CommandSlot {
+  registered: boolean;
+}
+
+function commandSlot(): CommandSlot {
+  const holder = globalThis as unknown as Record<symbol, CommandSlot | undefined>;
+  holder[SLOT] ??= { registered: false };
+  return holder[SLOT];
+}
+
+export function registerCanvasCommand(pi: ExtensionAPI, store: SettingsStore): void {
+  const slot = commandSlot();
+  pi.on("session_shutdown", () => {
+    slot.registered = false;
+  });
+  if (slot.registered) return;
+  slot.registered = true;
+  pi.registerCommand("canvas", {
+    description: "Canvas settings",
+    handler: async (_args, ctx) => runCanvasCommand(ctx, store),
+  });
 }
 
 /** Runs `/canvas`; what a change draws next needs no restart, because the drawing reads the store each time. */

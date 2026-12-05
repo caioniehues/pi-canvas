@@ -7,6 +7,7 @@
  * are the ones `canvas.json` holds, shared with the figures entry so `/canvas` reaches both.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { registerCanvasCommand } from "./src/canvas-command.ts";
 import { createCodemode } from "./src/cards/codemode/extension.ts";
 import { createResolver } from "./src/cards/index.ts";
 import { setCardGlyphMode } from "./src/cards/symbols.ts";
@@ -15,6 +16,8 @@ import { settingsStore, warnInvalid } from "./src/settings.ts";
 export function makeCards(): (pi: ExtensionAPI) => void {
   return (pi) => {
     const store = settingsStore();
+    // Whichever entry loads registers the menu, and only once: a cards-only setup still has `/canvas`.
+    registerCanvasCommand(pi, store);
     setCardGlyphMode(store.current().cards.icons);
     pi.registerToolRenderer(
       createResolver(

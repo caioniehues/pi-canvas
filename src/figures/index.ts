@@ -6,7 +6,7 @@
  * binds the drawing hook; `/reload` clears the old binding on shutdown, so no reply ever draws two pictures.
  */
 import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
-import { runCanvasCommand } from "../canvas-command.ts";
+import { registerCanvasCommand } from "../canvas-command.ts";
 import { DARK_PALETTE, type ChartPalette, chartPalette } from "../chart/palette.ts";
 import { installPromptHint } from "../prompt-hint.ts";
 import { settingsStore, warnInvalid } from "../settings.ts";
@@ -26,10 +26,7 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
     const store = settingsStore();
     const internals: FigureInternals = { ...piInternals(), ...options.internals };
     // The menu exists whether or not figures draw: it also owns the settings the Internals check left alone.
-    pi.registerCommand("canvas", {
-      description: "Canvas settings",
-      handler: async (_args, ctx) => runCanvasCommand(ctx, store),
-    });
+    registerCanvasCommand(pi, store);
     const report = checkInternals(internals);
     if (!report.ok || !installFiguresPatch(internals)) {
       const changed =
