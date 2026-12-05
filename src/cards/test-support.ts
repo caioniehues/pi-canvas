@@ -30,6 +30,11 @@ export function fgOf(token: string): string {
   return `\x1b[38;5;${colorCode(token)}m`;
 }
 
+/** The escape sequence the test theme paints a token's background with. */
+export function bgOf(token: string): string {
+  return `\x1b[48;5;${colorCode(token)}m`;
+}
+
 /** A theme whose tokens are distinct escape codes, so a test can tell which token painted what. */
 export const theme = {
   fg: (token: string, value: string) => `${fgOf(token)}${value}\x1b[39m`,
