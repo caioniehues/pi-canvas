@@ -46,10 +46,14 @@ export function plain(lines: readonly string[]): string {
   return lines.map((line) => stripVTControlCharacters(line).trimEnd()).join("\n");
 }
 
-type Resolve = (toolName: string, next?: () => ToolRenderers | undefined) => ToolRenderers;
+/** The tool renderer the extension registered with pi, and a lookup that fails for a tool canvas must draw. */
+export interface Loaded {
+  renderer: ToolRendererResolver;
+  card(toolName: string): ToolRenderers;
+}
 
-/** Loads the extension into a fake pi and returns the tool renderer it registered. */
-export function loadCards(): Resolve {
+/** Loads the extension into a fake pi and returns what it registered. */
+export function loadCards(): Loaded {
   let resolver: ToolRendererResolver | undefined;
   const api = {
     on: () => undefined,
@@ -60,10 +64,13 @@ export function loadCards(): Resolve {
   makeCards()(api);
   if (resolver === undefined) throw new Error("cards registered no tool renderer");
   const registered = resolver;
-  return (toolName, next = () => undefined) => {
-    const renderers = registered(toolName, next);
-    if (renderers === undefined) throw new Error(`${toolName} resolved to no renderers`);
-    return renderers;
+  return {
+    renderer: registered,
+    card: (toolName) => {
+      const renderers = registered(toolName, () => undefined);
+      if (renderers === undefined) throw new Error(`${toolName} resolved to no card`);
+      return renderers;
+    },
   };
 }
 
