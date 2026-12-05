@@ -19,8 +19,15 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 
 - `terminal-image.js:60`: `TERM_PROGRAM=rex` is detected as `images: "kitty"`.
 - `terminal-image.js`: `getCapabilities` (129), `setCapabilities` (156; tests force a capability with it), `getCellDimensions` (10), `allocateImageId` (210), `encodeKitty` (215), `calculateImageRows` (456), `getImageDimensions` (570), `renderImage` (585). These are exported from the pi-tui root (`index.js:46`), with `Image` (`index.js:12`). `isImageLine` (161) is **not** exported; a picture line is one that contains `\x1b_G` or `\x1b]1337;File=`.
+- `terminal-image.js:570`: `getImageDimensions(base64, mimeType)` reads a PNG, JPEG, GIF or WebP header. Figures use it to accept a file as an image and to size the picture, and the Internals check requires it (`src/figures/internals.ts`).
 - `components/image.js:52`: `Image.render(width)` returns the Kitty sequence on the first line and `rows - 1` empty lines, so the TUI reserves the picture's height. It caps width at `maxWidthCells` (default 60, and at `width - 2`); pass a larger value for **Figures**. A Figure passes `maxWidthCells: 100` and `maxHeightCells: 30` (line 59) and lets pi fit the aspect ratio. `Image` draws its text fallback only when `renderImage` returns nothing, which a PNG never does when the capability has images.
 - `components/markdown.js:334`: `Markdown` passes image lines through unwrapped and splits them on newlines.
+- `components/image.js:9-33`: `setImageTranscoder` registers the converter Kitty needs, and the cache it clears. pi's interactive mode registers a photon one at startup (`modes/interactive/interactive-mode.js:1715` → `utils/image-convert.js:69`), so pi-tui's `Image` draws a JPEG, GIF or WebP on a Kitty terminal; without it, a non-PNG image draws pi's text fallback. Figures hand `Image` the file's own bytes and mime type, so they get whichever conversion pi has registered.
+- `Markdown` draws a Markdown image (`![alt](target)`) as its alt text alone, so a remote image that must stay a link is rewritten as a Markdown link before pi sees it.
+
+## The session
+
+- `core/extensions/types.d.ts:247`: `ExtensionContext.cwd` is the session's working directory. Figures take it at `session_start` and resolve a relative image path against it, with `process.cwd()` as the value before that.
 
 ## Expanding a Figure
 

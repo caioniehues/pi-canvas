@@ -11,6 +11,7 @@ import {
   type TerminalCapabilities,
   getCapabilities,
   getCellDimensions,
+  getImageDimensions,
 } from "@earendil-works/pi-tui";
 
 export interface FigureInternals {
@@ -20,6 +21,7 @@ export interface FigureInternals {
   readonly Spacer: typeof Spacer;
   readonly getCapabilities: () => TerminalCapabilities;
   readonly getCellDimensions: () => CellDimensions;
+  readonly getImageDimensions: typeof getImageDimensions;
 }
 
 /** The internals as pi 1.8.x exports them, which is what a running pi hands the extension. */
@@ -31,6 +33,7 @@ export function piInternals(): FigureInternals {
     Spacer,
     getCapabilities,
     getCellDimensions,
+    getImageDimensions,
   };
 }
 
@@ -85,6 +88,7 @@ function probeImage(internals: FigureInternals, missing: string[]): void {
   } catch {
     missing.push("Image");
   }
+  if (typeof internals.getImageDimensions !== "function") missing.push("getImageDimensions");
 }
 
 /** A cell dimension in pixels: a positive, finite number. */

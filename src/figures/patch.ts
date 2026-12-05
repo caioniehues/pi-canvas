@@ -121,6 +121,7 @@ function plan(message: unknown, hook: FiguresHook): Plan | undefined {
   const blocks: unknown[] = [];
   const figures: PlannedFigure[] = [];
   let runs = -1;
+  let changed = false;
   for (const block of content) {
     const text = block as { type?: unknown; text?: unknown } | undefined;
     if (text?.type !== "text" || typeof text.text !== "string") {
@@ -135,16 +136,18 @@ function plan(message: unknown, hook: FiguresHook): Plan | undefined {
           source: segment.source,
           create: segment.create,
         });
+        changed = true;
         continue;
       }
       // pi skips a text block that renders nothing, so an empty run produces no child to place a Figure after.
       if (segment.text.trim() === "") continue;
+      if (segment.text !== text.text) changed = true;
       blocks.push({ ...(block as object), text: segment.text });
       runs += 1;
     }
   }
   // Unchanged text needs no copy: pi draws it exactly as it always does.
-  if (figures.length === 0 && blocks.length === content.length) return undefined;
+  if (!changed) return undefined;
   return { message: { ...(message as object), content: blocks }, figures };
 }
 

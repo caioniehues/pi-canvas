@@ -4,6 +4,8 @@
  * Seam A: a real `AssistantMessageComponent` with canvas installed, driven the way `InteractiveMode.setToolsExpanded`
  * drives every chat child (`typeof child.setExpanded === "function"`).
  */
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { AssistantMessageComponent, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it } from "vitest";
@@ -20,6 +22,7 @@ import {
   setExpanded,
 } from "../test-support.ts";
 
+const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const DIAGRAM =
   '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#3355ff"/></svg>';
 const FENCE = "```svg\n" + DIAGRAM + "\n```";
@@ -116,6 +119,20 @@ describe("an expanded Figure", () => {
     // A reply that starts after the toggle reads pi's state too, without canvas keeping a key of its own.
     const later = component(`A diagram:\n\n${FENCE}`);
     expect(plain(later.render(120)).join("\n")).toContain("<rect");
+  });
+
+  it("draws the Markdown line as the source of a Local image", () => {
+    kitty();
+    install();
+    const image = `![alt text](${join(FIXTURES, "plot.png")})`;
+    const drawn = component(`A plot:\n\n${image}`);
+    expect(plain(drawn.render(120)).join("\n")).not.toContain("plot.png");
+    setExpanded(drawn, true);
+    const lines = drawn.render(120);
+    expect(pictureLines(lines)).toHaveLength(1);
+    const text = plain(lines).join("\n");
+    expect(text).toContain("plot.png");
+    expect(text.indexOf("A plot:")).toBeLessThan(text.indexOf("plot.png"));
   });
 
   it("draws the source a new Figure kind carries", () => {
