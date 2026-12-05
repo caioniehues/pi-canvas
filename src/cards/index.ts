@@ -7,10 +7,20 @@
 import type { ToolRendererResolver, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import { type CardBuilder, createCardRenderers } from "./card.ts";
 import { bashCard } from "./tools/bash.ts";
+import { editCard } from "./tools/edit.ts";
 import { createGenericCard } from "./tools/generic.ts";
+import { readCard } from "./tools/read.ts";
+import { findCard, grepCard, lsCard } from "./tools/search.ts";
+import { writeCard } from "./tools/write.ts";
 
 const CARDS: Record<string, CardBuilder> = {
   bash: bashCard,
+  read: readCard,
+  grep: grepCard,
+  find: findCard,
+  ls: lsCard,
+  edit: editCard,
+  write: writeCard,
 };
 
 // pi's MCP support draws its tools as one plain line, and a resumed session has calls to tools whose server has not

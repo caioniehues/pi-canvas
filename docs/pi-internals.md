@@ -57,6 +57,13 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 - `core/nested-tool-calls.js`: a codemode script's nested calls emit `tool_execution_*` events with `parentToolCallId` (lines 116, 144, 163). `NestedCallRecorder` (line 27) caps the record at 256 calls (line 17) and marks it incomplete beyond that.
 - `core/agent-session.js:792`: the finished record lands on the tool result message as `nestedCalls`.
 
+## What the built-in tool cards read
+
+- `index.d.ts:37` exports `renderDiff`, and `index.d.ts:38` exports `highlightCode`, `getLanguageFromPath` and `initTheme`. `renderDiff` (`modes/interactive/components/diff.js:11`) and `highlightCode` (`modes/interactive/theme/theme.js:757`) paint from pi's global theme proxy (`theme.js:507`), which throws until pi called `initTheme()`; the cards' highlight helper catches that and draws plain rows. `getLanguageFromPath` (`theme.js:805`) maps a file name to a grammar name and needs no theme.
+- `core/tools/edit.js:136` returns `details` as `EditDiff` (`core/tools/edit-diff.d.ts`): `{ diff, patch, firstChangedLine }`, where `diff` is the display diff `renderDiff` takes (context rows carry a line number, changed rows a sign).
+- The notices a card splits off the bottom of a result, through `splitNotice` in `src/cards/tools/common.ts`: read appends `[Showing lines 9-10 of 40. Use offset=11 to continue.]` and `[N more lines in file. ...]` (`core/tools/read.js:259-270`); grep `[N matches limit reached. Use limit=...]` (`core/tools/grep.js:235`); find `[N results limit reached ...]` (`core/tools/find.js:107,275`); ls `[N entries limit reached. Use limit=...]` (`core/tools/ls.js:99`). Each tool also appends a `[<size> limit reached]` notice for the byte cap.
+- `core/tools/grep.js:157`: grep prints a match as `path:12: text` and a context row as `path-12- text`, which is what `parseGrep` splits. read, find and ls print one plain line per result.
+
 ## Neighbours
 
 - pi-fluid patches `Markdown.prototype.render` (pi-fluid `src/patches.ts`) and paces streaming text through a Markdown transformer. Its "fully shown" signal for canvas is the ADR 0003 contract.
