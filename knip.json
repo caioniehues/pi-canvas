@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "figures.ts",
+    "cards.ts",
+    "testkit/mock-provider.ts",
+    "testkit/mock-server.mjs",
+    "scripts/*.ts"
+  ]
+}
