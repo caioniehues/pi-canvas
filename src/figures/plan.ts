@@ -53,6 +53,7 @@ export function makeHook(internals: FigureInternals): FiguresHook {
         segments.push({
           kind: "figure",
           key: block.source,
+          source: block.fence,
           create: () =>
             new internals.Image(data, "image/png", IMAGE_THEME, {
               maxWidthCells: MAX_COLUMNS,

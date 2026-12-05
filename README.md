@@ -24,6 +24,8 @@ A closed `svg` fence in an assistant reply becomes a picture:
   pi would draw; a refused fence adds one line that says why.
 - No SVG source loads anything: external `href`s and `<foreignObject>` are dropped before drawing.
 - Text draws with the system fonts plus a bundled fallback font.
+- Ctrl+O, pi's own expand key, shows the source below each Figure and hides it again. The source is drawn as pi draws
+  code, so it can be read and copied.
 
 Chart fences, table charts, local images and cards are the next tickets.
 
