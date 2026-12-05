@@ -1,10 +1,10 @@
 /**
  * The figure hook: an assistant text block in, the Markdown runs and Figures to draw out.
  *
- * A closed `svg` fence becomes a picture when the terminal draws pictures and the rasterizer accepts it. A closed
- * `chart` fence becomes a picture the same way, and a Unicode chart when the terminal draws no pictures. Everywhere
- * else the fence stays the code pi draws; a refused SVG fence adds one line that says why, and an invalid or unfinished
- * Chart fence stays exactly as it is.
+ * A closed `svg` fence becomes a picture when the terminal draws pictures and the rasterizer accepts it. A Markdown
+ * image whose target is a file on this machine becomes a picture the same way, and so does a closed `chart` fence. A
+ * terminal without pictures shows a Chart fence as a Unicode chart. Everywhere else the reply stays the Markdown pi
+ * draws, a refused figure adds one line that says why, and an invalid or unfinished Chart fence stays exactly as it is.
  */
 import { DARK_PALETTE, type ChartPalette } from "../chart/palette.ts";
 import { parseChartFence } from "../chart/parse.ts";
@@ -13,6 +13,7 @@ import { chartSvg } from "../chart/svg.ts";
 import { chartText } from "../chart/unicode.ts";
 import { splitFences } from "./fences.ts";
 import type { FigureInternals } from "./internals.ts";
+import { formatBytes, loadLocalImage, type LocalImage } from "./local-image.ts";
 import type { FiguresHook, Segment } from "./patch.ts";
 import { type RasterOptions, rasterizeSvg } from "./raster.ts";
 
@@ -21,8 +22,15 @@ const MAX_COLUMNS = 100;
 /** The tallest a Figure may be drawn. */
 const MAX_ROWS = 30;
 
-/** A Figure is a PNG, so pi's Image never needs its text fallback. */
+/** A Figure is a PNG, or an image pi-tui turns into one, so pi's Image never needs its text fallback. */
 const IMAGE_THEME = { fallbackColor: (text: string) => text };
+
+/** A line that is nothing but a Markdown image. An image inside a sentence stays as pi draws it. */
+const IMAGE_LINE =
+  /^ {0,3}!\[([^\]\n]*)\]\([ \t]*(<[^>\n]*>|[^()\s]*)(?:[ \t]+["'][^"'\n]*["'])?[ \t]*\)[ \t]*$/;
+/** A target that names something other than a file: a URL, a scheme such as `data:`, or a protocol-relative host. */
+const REMOTE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+const HTTP = /^https?:/i;
 
 function rasterOptions(internals: FigureInternals): RasterOptions {
   const cells = internals.getCellDimensions();
@@ -57,10 +65,11 @@ function chartMarkdown(spec: ChartSpec): string | undefined {
 }
 
 /** A Figure of one PNG. */
-function figure(data: string, key: string, internals: FigureInternals): Segment {
+function figure(data: string, key: string, source: string, internals: FigureInternals): Segment {
   return {
     kind: "figure",
     key,
+    source,
     create: () =>
       new internals.Image(data, "image/png", IMAGE_THEME, {
         maxWidthCells: MAX_COLUMNS,
@@ -69,52 +78,148 @@ function figure(data: string, key: string, internals: FigureInternals): Segment 
   };
 }
 
+/** The reason an image did not become a picture, as one line of Markdown. */
+function refusal(target: string, reason: string): string {
+  return `\`image: ${target.replaceAll("`", "'")} ${reason}\``;
+}
+
+/** The source Ctrl+O shows below a Local image: the Markdown line the model wrote, drawn as code. */
+function sourceLine(line: string): string {
+  return ["```md", line, "```"].join("\n");
+}
+
+/** What a terminal without pictures shows in place of a Local image: its name, its size and its dimensions. */
+function label(image: LocalImage): string {
+  return `[Image: ${image.name} ${formatBytes(image.bytes)} ${image.widthPx}x${image.heightPx}]`;
+}
+
+/** A Markdown run cut into its text and the image lines between it. */
+type Run =
+  | { readonly kind: "text"; readonly text: string }
+  | {
+      readonly kind: "image";
+      readonly line: string;
+      readonly alt: string;
+      readonly target: string;
+    };
+
+/** The Markdown cut into its other lines and the standalone image lines between them. */
+function splitImages(text: string): readonly Run[] {
+  const runs: Run[] = [];
+  let lines: string[] = [];
+  const flush = (): void => {
+    if (lines.length > 0) runs.push({ kind: "text", text: lines.join("\n") });
+    lines = [];
+  };
+  for (const line of text.split("\n")) {
+    const match = IMAGE_LINE.exec(line);
+    const target = match?.[2];
+    if (match === null || target === undefined) {
+      lines.push(line);
+      continue;
+    }
+    flush();
+    runs.push({
+      kind: "image",
+      line,
+      alt: match[1] ?? "",
+      target: target.replace(/^<(.*)>$/, "$1"),
+    });
+  }
+  flush();
+  return runs;
+}
+
+/** One image line as the segments it is drawn as. */
+function imageSegment(
+  run: Run & { kind: "image" },
+  cwd: string,
+  internals: FigureInternals,
+  pictures: boolean,
+): Segment {
+  if (REMOTE.test(run.target)) {
+    // A Figure never fetches: an http(s) image stays a link, and any other scheme stays the Markdown pi draws.
+    const text = HTTP.test(run.target) ? run.alt || run.target : "";
+    return { kind: "markdown", text: text === "" ? run.line : `[${text}](${run.target})` };
+  }
+  const loaded = loadLocalImage(run.target, cwd, internals);
+  if (!loaded.ok) {
+    return { kind: "markdown", text: `${run.line}\n\n${refusal(run.target, loaded.reason)}` };
+  }
+  if (!pictures) return { kind: "markdown", text: label(loaded.image) };
+  const { image } = loaded;
+  return {
+    kind: "figure",
+    key: loaded.key,
+    source: sourceLine(run.line),
+    create: () =>
+      new internals.Image(
+        image.base64,
+        image.mimeType,
+        IMAGE_THEME,
+        { maxWidthCells: MAX_COLUMNS, maxHeightCells: MAX_ROWS, filename: image.path },
+        { widthPx: image.widthPx, heightPx: image.heightPx },
+      ),
+  };
+}
+
 export function makeHook(
   internals: FigureInternals,
+  cwd: () => string,
   palette: () => ChartPalette = () => DARK_PALETTE,
 ): FiguresHook {
   return {
     segments(text: string): readonly Segment[] {
-      const blocks = splitFences(text);
-      if (!blocks.some((block) => block.kind === "fence")) return [{ kind: "markdown", text }];
-      const images = internals.getCapabilities().images;
+      // Most replies hold neither, and this runs on every streaming update.
+      if (!text.includes("![") && !/(?:`{3,}|~{3,})/.test(text))
+        return [{ kind: "markdown", text }];
+      const pictures = Boolean(internals.getCapabilities().images);
       const options = rasterOptions(internals);
       const segments: Segment[] = [];
-      const markdown = (run: string) => segments.push({ kind: "markdown", text: run });
-
-      for (const block of blocks) {
+      for (const block of splitFences(text)) {
         if (block.kind === "markdown") {
-          markdown(block.text);
+          for (const run of splitImages(block.text)) {
+            segments.push(
+              run.kind === "text"
+                ? { kind: "markdown", text: run.text }
+                : imageSegment(run, cwd(), internals, pictures),
+            );
+          }
           continue;
         }
-        if (block.language === "svg") {
-          if (!images) {
-            markdown(block.fence);
+        const language = block.info.trim().toLowerCase();
+        if (!block.closed || (language !== "svg" && language !== "chart")) {
+          segments.push({ kind: "markdown", text: block.fence });
+          continue;
+        }
+        if (language === "chart") {
+          const spec = parseChartFence(block.source);
+          if (spec === undefined) {
+            // Invalid: it never hides content, so the fence stays exactly as pi draws it.
+            segments.push({ kind: "markdown", text: block.fence });
             continue;
           }
-          const raster = rasterizeSvg(block.source, options);
-          if (!raster.ok) {
-            markdown(block.fence);
-            markdown(explanation(raster.error));
+          const svg = pictures ? chartSvg(spec, palette()) : undefined;
+          const raster = svg === undefined ? undefined : rasterizeSvg(svg, options);
+          if (svg === undefined || raster === undefined || !raster.ok) {
+            // No pictures, or a picture the rasterizer refused: the Unicode chart still shows the data.
+            segments.push({ kind: "markdown", text: chartMarkdown(spec) ?? block.fence });
             continue;
           }
-          segments.push(figure(raster.base64, block.source, internals));
+          segments.push(figure(raster.base64, svg, block.fence, internals));
           continue;
         }
-        const spec = parseChartFence(block.source);
-        if (spec === undefined) {
-          // Invalid: it never hides content, so the fence stays exactly as pi draws it.
-          markdown(block.fence);
+        if (!pictures) {
+          segments.push({ kind: "markdown", text: block.fence });
           continue;
         }
-        const svg = images ? chartSvg(spec, palette()) : undefined;
-        const raster = svg === undefined ? undefined : rasterizeSvg(svg, options);
-        if (svg === undefined || raster === undefined || !raster.ok) {
-          // No pictures, or a picture the rasterizer refused: the Unicode chart still shows the data.
-          markdown(chartMarkdown(spec) ?? block.fence);
+        const raster = rasterizeSvg(block.source, options);
+        if (!raster.ok) {
+          segments.push({ kind: "markdown", text: block.fence });
+          segments.push({ kind: "markdown", text: explanation(raster.error) });
           continue;
         }
-        segments.push(figure(raster.base64, svg, internals));
+        segments.push(figure(raster.base64, block.source, block.fence, internals));
       }
       return segments;
     },

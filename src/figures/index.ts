@@ -8,7 +8,7 @@
 import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { DARK_PALETTE, type ChartPalette, chartPalette } from "../chart/palette.ts";
 import { type FigureInternals, checkInternals, piInternals } from "./internals.ts";
-import { bindFigures, installFiguresPatch } from "./patch.ts";
+import { bindFigures, installFiguresPatch, watchFiguresExpanded } from "./patch.ts";
 import { makeHook } from "./plan.ts";
 
 export interface FiguresOptions {
@@ -30,8 +30,19 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
       });
       return;
     }
-    const dispose = bindFigures(makeHook(internals, currentPalette(pi)));
+    // A Local image resolves against the session's working directory, which pi hands over at session start.
+    let cwd = process.cwd();
+    // pi's expand key toggles its tool output state; the drawing reads it, so no key is canvas's own.
+    let stopWatching: (() => void) | undefined;
+    const dispose = bindFigures(makeHook(internals, () => cwd, currentPalette(pi)));
+    pi.on("session_start", (_event, ctx) => {
+      cwd = ctx.cwd;
+      stopWatching?.();
+      stopWatching = watchFiguresExpanded(() => ctx.ui.getToolsExpanded());
+    });
     pi.on("session_shutdown", () => {
+      stopWatching?.();
+      stopWatching = undefined;
       dispose();
     });
   };

@@ -1,19 +1,18 @@
 /**
- * Splits an assistant text block into Markdown runs and the closed `svg` and `chart` fences between them. A fence
- * without its closing line stays in the Markdown run, so a fence that is still streaming draws as code.
+ * Splits an assistant text block into Markdown runs and the fenced code blocks between them. Every language comes
+ * back as a fence; the planner decides which ones become Figures. A fence whose closing line has not arrived is a
+ * fence too, marked unclosed: a fence that is still streaming draws as code, and nothing inside it is lifted out.
  */
 
 export type Block =
   | { readonly kind: "markdown"; readonly text: string }
   | {
       readonly kind: "fence";
-      readonly language: "svg" | "chart";
+      readonly closed: boolean;
+      readonly info: string;
       readonly source: string;
       readonly fence: string;
     };
-
-/** The fence languages canvas draws. Any other language stays Markdown. */
-const LANGUAGES = ["svg", "chart"] as const;
 
 interface Fence {
   readonly character: string;
@@ -23,11 +22,6 @@ interface Fence {
 
 const OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[ \t]*$/;
 const CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
-
-function languageOf(info: string): "svg" | "chart" | undefined {
-  const name = info.toLowerCase();
-  return LANGUAGES.find((language) => language === name);
-}
 
 function opening(line: string | undefined): Fence | undefined {
   const match = line === undefined ? null : OPEN.exec(line);
@@ -54,22 +48,30 @@ export function splitFences(text: string): readonly Block[] {
   let run: string[] = [];
   for (let index = 0; index < lines.length; index++) {
     const open = opening(lines[index]);
-    const language = open === undefined ? undefined : languageOf(open.info);
-    if (open === undefined || language === undefined) {
+    if (open === undefined) {
       run.push(lines[index] ?? "");
       continue;
     }
     const end = closing(lines, index + 1, open);
     if (end < 0) {
       // Unfinished: it, and everything after it, stays exactly as pi draws it.
-      run.push(...lines.slice(index));
+      if (run.length > 0) blocks.push({ kind: "markdown", text: run.join("\n") });
+      run = [];
+      blocks.push({
+        kind: "fence",
+        closed: false,
+        info: open.info,
+        source: lines.slice(index + 1).join("\n"),
+        fence: lines.slice(index).join("\n"),
+      });
       break;
     }
     if (run.length > 0) blocks.push({ kind: "markdown", text: run.join("\n") });
     run = [];
     blocks.push({
       kind: "fence",
-      language,
+      closed: true,
+      info: open.info,
       source: lines.slice(index + 1, end).join("\n"),
       fence: lines.slice(index, end + 1).join("\n"),
     });
