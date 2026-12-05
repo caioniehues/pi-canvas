@@ -3,8 +3,8 @@
  *
  * pi-fluid publishes a small read-only signal on `globalThis.__piFluid.reveal` that answers whether a given Markdown
  * component has drawn all its text. Canvas owns the Markdown run above each Figure, so it asks that signal on every
- * frame: while the answer is no, the Figure draws its fence as code, and the frame that finishes the run also draws
- * the picture. A missing or malformed signal means pi-fluid is absent, and the Figure draws as soon as its fence
+ * frame: while the answer is no, the Figure draws its source instead of its picture, and the frame that finishes the
+ * run also draws the picture. A missing or malformed signal means pi-fluid is absent, and the Figure draws as soon as its fence
  * closes.
  */
 import type { Component } from "@earendil-works/pi-tui";
@@ -38,7 +38,7 @@ export function fullyShown(run: object | undefined): boolean {
 }
 
 /**
- * A Figure that waits: the picture once the Markdown run above it is fully shown, its code before that.
+ * A Figure that waits: the picture once the Markdown run above it is fully shown, its source before that.
  *
  * `render` asks the signal each frame. pi-fluid's own tick redraws the tree, so the frame that finishes the run above
  * is the frame that draws the picture; canvas starts no timer.
@@ -46,22 +46,22 @@ export function fullyShown(run: object | undefined): boolean {
 export class WaitedFigure implements Component {
   /** The Markdown run above the Figure, which pi-fluid paces; undefined when no text precedes it. */
   run: object | undefined;
-  /** The fence as pi's Markdown: drawn while the run above is not shown, and below the picture when expanded. */
-  code: Component | undefined;
+  /** The Figure's source as pi's Markdown: drawn while the run above is not shown, and below the picture when expanded. */
+  source: Component | undefined;
   /** Whether pi's tool output expansion shows the source below the picture. */
   expanded = false;
 
   constructor(readonly picture: Component) {}
 
   render(width: number): readonly string[] {
-    if (this.code !== undefined && !fullyShown(this.run)) return this.code.render(width);
+    if (this.source !== undefined && !fullyShown(this.run)) return this.source.render(width);
     const lines = this.picture.render(width);
-    if (!this.expanded || this.code === undefined) return lines;
-    return [...lines, ...this.code.render(width)];
+    if (!this.expanded || this.source === undefined) return lines;
+    return [...lines, ...this.source.render(width)];
   }
 
   invalidate(): void {
     this.picture.invalidate?.();
-    this.code?.invalidate?.();
+    this.source?.invalidate?.();
   }
 }

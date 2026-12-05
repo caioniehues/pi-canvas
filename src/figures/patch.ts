@@ -18,8 +18,8 @@ export type Segment =
       readonly kind: "figure";
       readonly key: string;
       /**
-       * The fence as Markdown: drawn below the picture when the reply is expanded, and in place of the picture while
-       * the Markdown above it is not fully shown (ADR 0003).
+       * The Figure's source as Markdown (the fence text, the table, or the image line): drawn in place of the picture
+       * while the Markdown above it is not fully shown (ADR 0003), and below the picture when the reply is expanded.
        */
       readonly source: string;
       readonly create: () => Component;
@@ -111,8 +111,8 @@ interface FigureSlot {
   readonly key: string;
   readonly sourceText: string;
   readonly gate: WaitedFigure;
-  /** The fence as pi's Markdown, built on the message's theme; also the code a held Figure draws. */
-  code?: Component | undefined;
+  /** The source as pi's Markdown, built on the message's theme: what a held Figure draws, and an expanded one's. */
+  source?: Component | undefined;
 }
 
 /** The figures already created for one assistant message, so a redraw keeps the same components. */
@@ -158,8 +158,8 @@ function plan(message: unknown, hook: FiguresHook, complete: boolean): Plan | un
   return { message: { ...(message as object), content: blocks }, figures };
 }
 
-/** The fence as pi's Markdown, so the code a held Figure draws and an expanded one's source read as pi draws code. */
-function codeBlock(
+/** The Figure's source as pi's Markdown, so a held Figure and an expanded one draw it as pi draws that Markdown. */
+function sourceBlock(
   instance: AssistantInstance,
   figure: PlannedFigure,
   kept: FigureSlot,
@@ -167,8 +167,8 @@ function codeBlock(
 ): Component | undefined {
   const theme = instance.markdownTheme;
   if (theme === undefined) return undefined;
-  kept.code ??= new internals.Markdown(figure.source, instance.outputPad ?? 1, 0, theme);
-  return kept.code;
+  kept.source ??= new internals.Markdown(figure.source, instance.outputPad ?? 1, 0, theme);
+  return kept.source;
 }
 
 /** Puts each Figure, and its source when the reply is expanded, after the Markdown child that carried it. */
@@ -196,7 +196,7 @@ function draw(
           };
     slots.push(kept);
     kept.gate.expanded = expanded;
-    kept.gate.code = codeBlock(instance, figure, kept, internals);
+    kept.gate.source = sourceBlock(instance, figure, kept, internals);
     after.set(figure.after, [...(after.get(figure.after) ?? []), kept]);
   });
   figureSlots.set(instance as object, slots);
