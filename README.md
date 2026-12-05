@@ -123,7 +123,7 @@ the bottom border.
   totals the actions, changed files and lines, failures and time. `ctrl+o` shows the script, every row, the full diffs
   and the full output. The card keeps its diffs in the session, so a resumed session draws the same rows. While the
   script runs, an Output section shows its newest `console.log` and `text()` lines as they arrive, which pi itself
-  holds back until the script ends.
+  holds back until the script ends; expanded, it shows the last 200 lines, and the finished card shows the full output.
 - The `code` tool of python-codemode's merged-tool prototype gets the same card for a JavaScript or TypeScript call;
   a Python call keeps the tool's own drawing.
 - Any other tool that pi or another extension draws keeps its drawing; the Generic card fills only a gap nothing else

@@ -21,7 +21,19 @@ interface LiveScript {
   code: string | undefined;
   /** True once a sandbox worker was matched to this script. */
   attached: boolean;
-  output: string[];
+  /** The newest printed lines, at most `2 * LIVE_OUTPUT_LINES` between trims. */
+  lines: string[];
+  /** Every line the script printed, the ones trimmed off `lines` included. */
+  total: number;
+}
+
+/** The newest lines of a running script's output that canvas keeps: the most an expanded card shows. */
+const LIVE_OUTPUT_LINES = 200;
+
+/** What a running script printed: its newest lines, and how many earlier lines are left out. */
+export interface LiveOutput {
+  lines: readonly string[];
+  omitted: number;
 }
 
 /** A script source as the sandbox receives it: without the `// @options:` line. */
@@ -39,7 +51,8 @@ export class LiveCalls {
     this.scripts.set(id, {
       code: code === undefined ? undefined : sandboxSource(code),
       attached: false,
-      output: [],
+      lines: [],
+      total: 0,
     });
   }
 
@@ -58,14 +71,25 @@ export class LiveCalls {
     return match[0];
   }
 
-  /** Adds one `console.log` or `text()` item of a running script. */
+  /** Adds one `console.log` or `text()` item of a running script, which can hold several lines. */
   appendOutput(id: string, text: string): void {
-    this.scripts.get(id)?.output.push(text);
+    const script = this.scripts.get(id);
+    if (script === undefined) return;
+    const lines = text.split("\n");
+    script.lines.push(...lines.slice(-LIVE_OUTPUT_LINES));
+    script.total += lines.length;
+    // Trimming once the buffer doubles keeps each item's cost constant on average.
+    if (script.lines.length > 2 * LIVE_OUTPUT_LINES) {
+      script.lines.splice(0, script.lines.length - LIVE_OUTPUT_LINES);
+    }
   }
 
-  /** The output a running script printed so far, one item per line. */
-  output(id: string): string {
-    return this.scripts.get(id)?.output.join("\n") ?? "";
+  /** The newest `LIVE_OUTPUT_LINES` lines a running script printed, or `undefined` before its first line. */
+  output(id: string): LiveOutput | undefined {
+    const script = this.scripts.get(id);
+    if (script === undefined || script.total === 0) return undefined;
+    const lines = script.lines.slice(-LIVE_OUTPUT_LINES);
+    return { lines, omitted: script.total - lines.length };
   }
 
   start(parentId: string, id: string, name: string, args: unknown): void {

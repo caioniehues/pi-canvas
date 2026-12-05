@@ -635,9 +635,14 @@ function gatedSandbox() {
   return { sandbox, open: () => resolve("ok") };
 }
 
-/** Draws the row until its text matches, or fails after two seconds. */
-async function drawUntil(renderers: ToolRenderers, row: Row, pattern: RegExp): Promise<string> {
-  const deadline = Date.now() + 2_000;
+/** Draws the row until its text matches, or gives up after `timeoutMs` (two seconds by default). */
+async function drawUntil(
+  renderers: ToolRenderers,
+  row: Row,
+  pattern: RegExp,
+  timeoutMs = 2_000,
+): Promise<string> {
+  const deadline = Date.now() + timeoutMs;
   let screen = plain(draw(renderers, row, 80));
   while (!pattern.test(screen) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -691,6 +696,51 @@ describe("live script output", () => {
     expect(live).toContain("3 earlier lines");
     expect(live).not.toContain("│ line 3");
     expect(live).toContain("line 4");
+  });
+
+  it("counts every earlier line of a run that printed 100,000 lines, and keeps only a bounded tail", async () => {
+    const { codemode, emit } = load();
+    const code =
+      'for (let i = 1; i <= 100000; i++) console.log("line " + i);\nawait tools.wait({});';
+    await emit("tool_execution_start", {
+      toolCallId: "call-1",
+      toolName: "codemode",
+      args: { code },
+    });
+    const { sandbox, open } = gatedSandbox();
+    const run = sandbox.execute(code);
+
+    const row = running({ code });
+    const collapsed = await drawUntil(codemode, row, /line 100000/, 20_000);
+    row.expanded = true;
+    const expanded = plain(draw(codemode, row, 80));
+    open();
+    await run;
+    await sandbox.close();
+    expect(collapsed).toContain("99997 earlier lines, showing 3 of 100000");
+    expect(collapsed).toContain("│ line 99998");
+    expect(expanded).toContain("│ line 100000");
+    expect(expanded).not.toContain("│ line 1\n");
+    expect(expanded).toMatch(/\d+ earlier lines left out/);
+  }, 30_000);
+
+  it("counts each line of a multi-line text() item", async () => {
+    const { codemode, emit } = load();
+    const code = 'text("first\\nsecond\\nthird\\nfourth");\nawait tools.wait({});';
+    await emit("tool_execution_start", {
+      toolCallId: "call-1",
+      toolName: "codemode",
+      args: { code },
+    });
+    const { sandbox, open } = gatedSandbox();
+    const run = sandbox.execute(code);
+
+    const live = await drawUntil(codemode, running({ code }), /│ fourth/);
+    open();
+    await run;
+    await sandbox.close();
+    expect(live).toContain("1 earlier line, showing 3 of 4");
+    expect(live).not.toContain("│ first");
   });
 
   it("matches a script by its source when another script waits for its worker", async () => {

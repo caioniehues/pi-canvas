@@ -175,12 +175,14 @@ function runCard(
     if (output?.text) {
       const details = input.result.details as { fullOutputPath?: unknown } | undefined;
       const full = typeof details?.fullOutputPath === "string" ? details.fullOutputPath : undefined;
-      sections.push(outputSection(output.text, input, "head", full));
+      sections.push(outputSection(output.text.split("\n"), 0, input, "head", full));
     }
   } else if (input.executionStarted) {
     // While the script runs, the output it printed so far, following the tail like omp's eval cells.
     const printed = live.output(input.toolCallId);
-    if (printed) sections.push(outputSection(printed, input, "tail", undefined));
+    if (printed) {
+      sections.push(outputSection(printed.lines, printed.omitted, input, "tail", undefined));
+    }
   }
 
   const changeList = groups.flatMap((group) => (group.change === undefined ? [] : [group.change]));
@@ -195,19 +197,20 @@ function runCard(
   };
 }
 
-/** The script's output as a labeled section; a collapsed card shows the rows at `edge`. */
+/**
+ * The script's output as a labeled section; a collapsed card shows the rows at `edge`. `omitted` counts the earlier
+ * lines that are not in `lines`.
+ */
 function outputSection(
-  text: string,
+  lines: readonly string[],
+  omitted: number,
   input: CardInput,
   edge: PaneEdge,
   fullOutputPath: string | undefined,
 ): FrameSection {
   const { theme, expanded } = input;
   const color = input.isError ? "error" : "toolOutput";
-  const styled = text
-    .replace(/\t/g, "   ")
-    .split("\n")
-    .map((line) => theme.fg(color, line));
+  const styled = lines.map((line) => theme.fg(color, line.replace(/\t/g, "   ")));
   // Script output is often one long JSON line, so the preview counts wrapped rows.
   const wrapped = expanded
     ? styled
@@ -218,6 +221,7 @@ function outputSection(
       expanded,
       collapsedMaxLines: OUTPUT_PREVIEW_LINES,
       edge,
+      omitted,
       expandHint: input.expandHint,
     },
     theme,
