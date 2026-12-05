@@ -34,6 +34,11 @@ def write_settings(settings):
     with open(os.path.join(AGENT, "settings.json"), "w") as f:
         json.dump(settings, f)
 
+def write_canvas(contents):
+    """Put canvas.json in this check's agent dir, as the user or /canvas writes it; a string is written as it is."""
+    with open(os.path.join(AGENT, "canvas.json"), "w") as f:
+        f.write(contents if isinstance(contents, str) else json.dumps(contents))
+
 def start(protocol="kitty"):
     """A fresh pi on its own pty, canvas loaded, the image capability forced (pi has none under tmux)."""
     pi = Pi(ARGV, cwd=TEST_ROOT, err_path=PI_ERR,

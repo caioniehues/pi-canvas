@@ -117,6 +117,28 @@ describe("a canvas.json that canvas cannot use", () => {
     expect(control(picture?.controls ?? "", "r")).toBe(30);
   });
 
+  it("gives one warning and the defaults for each shape of invalid file", async () => {
+    kitty();
+    const files: unknown[] = [
+      [],
+      "canvas",
+      { figures: [] },
+      { figures: { enabled: 1 } },
+      { figures: { tableCharts: null } },
+      { figures: { maxRows: 61 } },
+    ];
+    for (const contents of files) {
+      const pi = fakePi();
+      writeCanvas(pi.agentDir, contents);
+      makeFigures()(pi.api);
+      await pi.start();
+      expect(pi.warnings).toHaveLength(1);
+      // The defaults are in force: figures draw the fence.
+      expect(pictureLines(renderReply(reply(REPLY), 80))).toHaveLength(1);
+      await pi.shutdown();
+    }
+  });
+
   it("warns once for one file, even after a reload", async () => {
     kitty();
     const first = fakePi();

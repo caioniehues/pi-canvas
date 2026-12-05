@@ -117,4 +117,13 @@ describe("/canvas", () => {
     // The figures themselves stay on.
     expect(pictureLines(renderReply(reply(`Here:\n\n${FENCE}`), 80))).toHaveLength(1);
   });
+
+  it("shows no menu in a mode that has none", async () => {
+    prepareTheme();
+    const menu = canvasMenu();
+    loaded = fakePi({ mode: "print", custom: menu.driver });
+    makeFigures()(loaded.api);
+    await loaded.command("canvas")?.handler("", loaded.ctx);
+    expect(menu.lines(100)).toEqual([]);
+  });
 });
