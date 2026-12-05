@@ -46,6 +46,10 @@ def write_canvas(contents):
     with open(os.path.join(AGENT, "canvas.json"), "w") as f:
         f.write(contents if isinstance(contents, str) else json.dumps(contents))
 
+def cards_args():
+    """pi's `-e` for canvas's cards entry, for a check about what a tool call draws."""
+    return ["-e", os.path.join(ROOT, "cards.ts")]
+
 def fluid_args():
     """pi's `-e` for the pi-fluid checkout in PI_FLUID: a Figure's wait is pi-fluid's to show (test/README.md)."""
     if not PI_FLUID:
