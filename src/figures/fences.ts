@@ -1,11 +1,19 @@
 /**
- * Splits an assistant text block into Markdown runs and the closed `svg` fences between them. A fence without its
- * closing line stays in the Markdown run, so a fence that is still streaming draws as code.
+ * Splits an assistant text block into Markdown runs and the closed `svg` and `chart` fences between them. A fence
+ * without its closing line stays in the Markdown run, so a fence that is still streaming draws as code.
  */
 
 export type Block =
   | { readonly kind: "markdown"; readonly text: string }
-  | { readonly kind: "svg"; readonly source: string; readonly fence: string };
+  | {
+      readonly kind: "fence";
+      readonly language: "svg" | "chart";
+      readonly source: string;
+      readonly fence: string;
+    };
+
+/** The fence languages canvas draws. Any other language stays Markdown. */
+const LANGUAGES = ["svg", "chart"] as const;
 
 interface Fence {
   readonly character: string;
@@ -15,6 +23,11 @@ interface Fence {
 
 const OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[ \t]*$/;
 const CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+
+function languageOf(info: string): "svg" | "chart" | undefined {
+  const name = info.toLowerCase();
+  return LANGUAGES.find((language) => language === name);
+}
 
 function opening(line: string | undefined): Fence | undefined {
   const match = line === undefined ? null : OPEN.exec(line);
@@ -41,7 +54,8 @@ export function splitFences(text: string): readonly Block[] {
   let run: string[] = [];
   for (let index = 0; index < lines.length; index++) {
     const open = opening(lines[index]);
-    if (open === undefined || open.info.toLowerCase() !== "svg") {
+    const language = open === undefined ? undefined : languageOf(open.info);
+    if (open === undefined || language === undefined) {
       run.push(lines[index] ?? "");
       continue;
     }
@@ -54,7 +68,8 @@ export function splitFences(text: string): readonly Block[] {
     if (run.length > 0) blocks.push({ kind: "markdown", text: run.join("\n") });
     run = [];
     blocks.push({
-      kind: "svg",
+      kind: "fence",
+      language,
       source: lines.slice(index + 1, end).join("\n"),
       fence: lines.slice(index, end + 1).join("\n"),
     });

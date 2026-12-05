@@ -5,7 +5,8 @@
  * reply as it always does, and one warning says why. Otherwise the patch is installed once per process and this load
  * binds the drawing hook; `/reload` clears the old binding on shutdown, so no reply ever draws two pictures.
  */
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+import { DARK_PALETTE, type ChartPalette, chartPalette } from "../chart/palette.ts";
 import { type FigureInternals, checkInternals, piInternals } from "./internals.ts";
 import { bindFigures, installFiguresPatch } from "./patch.ts";
 import { makeHook } from "./plan.ts";
@@ -29,7 +30,7 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
       });
       return;
     }
-    const dispose = bindFigures(makeHook(internals));
+    const dispose = bindFigures(makeHook(internals, currentPalette(pi)));
     pi.on("session_shutdown", () => {
       dispose();
     });
@@ -37,3 +38,18 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
 }
 
 export default makeFigures();
+
+/**
+ * The palette of the session's theme, read at drawing time so a theme change reaches the next chart. Before a session
+ * starts, charts use the dark palette.
+ */
+function currentPalette(pi: ExtensionAPI): () => ChartPalette {
+  let ui: ExtensionUIContext | undefined;
+  pi.on("session_start", (_event, ctx) => {
+    ui = ctx.ui;
+  });
+  return () => {
+    const theme = ui?.theme;
+    return theme === undefined ? DARK_PALETTE : chartPalette(theme);
+  };
+}
