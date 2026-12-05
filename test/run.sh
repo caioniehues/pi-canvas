@@ -24,7 +24,7 @@ if [ -n "${PI_FLUID:-}" ]; then
 else
 	echo "e2e: PI_FLUID unset, skipping t_reveal_order.py (the check with the real pi-fluid)"
 fi
-if [ $# -gt 0 ]; then run_files "$@"; else run_files t_svg_picture.py t_picture_off.py t_settings.py "${FLUID_CHECK[@]}"; fi
+if [ $# -gt 0 ]; then run_files "$@"; else run_files t_svg_picture.py t_figures.py t_card.py t_picture_off.py t_settings.py "${FLUID_CHECK[@]}"; fi
 if grep -q . "$CANVAS_ROOT"/*/pi.err 2>/dev/null; then
 	echo "pi stderr:"
 	cat "$CANVAS_ROOT"/*/pi.err
