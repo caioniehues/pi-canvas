@@ -89,10 +89,10 @@ describe("a Markdown image whose target is a file on this machine", () => {
 
   it("draws each image where it stands when a reply holds several", () => {
     kitty();
+    useImageTranscoder();
     install();
     const first = join(FIXTURES, "plot.png");
     const second = join(FIXTURES, "plot.jpg");
-    useImageTranscoder();
     const lines = renderReply(reply(`![one](${first})\n\nMiddle.\n\n![two](${second})`), 80);
     expect(pictureLines(lines)).toHaveLength(2);
     const drawn = plain(lines);
@@ -171,8 +171,10 @@ describe("an image that is not a file on this machine", () => {
     expect(fetch).not.toHaveBeenCalled();
     fetch.mockRestore();
   });
+});
 
-  it("keeps an image inside an unfinished code fence as code while the reply streams", () => {
+describe("an image line that is code", () => {
+  it("stays code while the fence above it streams", () => {
     kitty();
     install();
     const fence = `\u0060\u0060\u0060js\n![alt text](${join(FIXTURES, "plot.png")})`;
@@ -181,7 +183,7 @@ describe("an image that is not a file on this machine", () => {
     expect(lines.join("\n")).toContain("```js");
   });
 
-  it("leaves an image line inside a code fence as code", () => {
+  it("stays code inside a closed fence", () => {
     kitty();
     install();
     const fence = `\u0060\u0060\u0060js\n![alt text](${join(FIXTURES, "plot.png")})\n\u0060\u0060\u0060`;
