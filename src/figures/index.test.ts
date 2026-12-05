@@ -64,6 +64,32 @@ describe("an SVG fence in an assistant reply", () => {
     ).toHaveLength(1);
   });
 
+  it("turns the code into a picture when the closing fence arrives", () => {
+    kitty();
+    install();
+    prepareTheme();
+    const component = new AssistantMessageComponent(
+      reply(`A diagram:\n\n\u0060\u0060\u0060svg\n${DIAGRAM}`) as never,
+      false,
+      getMarkdownTheme(),
+      "Thinking...",
+      1,
+      [],
+    );
+    component.updateContent(
+      reply(`A diagram:\n\n\u0060\u0060\u0060svg\n${DIAGRAM}`) as never,
+      true,
+    );
+    expect(pictureLines(component.render(80))).toHaveLength(0);
+    // The closing fence, then more text: one picture, and the text after it drawn as pi draws it.
+    component.updateContent(reply(`A diagram:\n\n${FENCE}\n\nDone.`) as never, true);
+    const lines = component.render(80);
+    expect(pictureLines(lines)).toHaveLength(1);
+    expect(plain(lines).join("\n")).toContain("Done.");
+    component.updateContent(reply(`A diagram:\n\n${FENCE}\n\nDone. And more.`) as never, true);
+    expect(pictureLines(component.render(80))).toHaveLength(1);
+  });
+
   it("keeps a fence with another language as code", () => {
     kitty();
     install();
@@ -73,6 +99,27 @@ describe("an SVG fence in an assistant reply", () => {
     );
     expect(pictureLines(lines)).toHaveLength(0);
     expect(plain(lines).join("\n")).toContain("const a");
+  });
+
+  it("draws each fence where it stands when a reply holds several", () => {
+    kitty();
+    install();
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "text", text: `Intro.\n\n${FENCE}\n\nMiddle.` },
+        { type: "toolCall", id: "call-1", name: "bash", arguments: { command: "ls" } },
+        { type: "text", text: `${FENCE}\n\nEnd.` },
+      ],
+    };
+    const lines = plain(renderReply(message, 80));
+    const pictures = lines.flatMap((line, index) => (line.includes("\x1b_G") ? [index] : []));
+    expect(pictures).toHaveLength(2);
+    const at = (text: string) => lines.findIndex((line) => line.includes(text));
+    expect(at("Intro.")).toBeLessThan(pictures[0] ?? 0);
+    expect(at("Middle.")).toBeGreaterThan(pictures[0] ?? 0);
+    expect(at("Middle.")).toBeLessThan(pictures[1] ?? 0);
+    expect(at("End.")).toBeGreaterThan(pictures[1] ?? 0);
   });
 
   it("keeps an unfinished fence as code while the reply streams", () => {

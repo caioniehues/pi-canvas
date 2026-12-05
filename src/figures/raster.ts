@@ -10,11 +10,13 @@ import { fileURLToPath } from "node:url";
 import { Resvg, type ResvgRenderOptions } from "@resvg/resvg-js";
 import { sanitizeSvg } from "./sanitize.ts";
 
-export const MAX_SOURCE_BYTES = 200 * 1024;
-export const MAX_PICTURE_PIXELS = 4_000_000;
+/** The largest source a reply may hand the rasterizer. */
+const MAX_SOURCE_BYTES = 200 * 1024;
+/** The largest picture the rasterizer may produce. */
+const MAX_PICTURE_PIXELS = 4_000_000;
 
 /** The font that ships with canvas, for a machine with no system font that covers the labels. */
-export const FALLBACK_FONT = fileURLToPath(
+const FALLBACK_FONT = fileURLToPath(
   new URL("../../assets/fonts/DejaVuSans-subset.ttf", import.meta.url),
 );
 
