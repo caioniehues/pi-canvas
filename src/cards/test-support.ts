@@ -10,10 +10,20 @@ import type {
   ToolRendererResolver,
   ToolRenderers,
 } from "@earendil-works/pi-coding-agent";
+import { initTheme } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import { makeCards } from "../../cards.ts";
 
 const codes = new Map<string, number>();
+
+let themeReady = false;
+
+/** pi's diff and code highlighter paint from pi's own theme, which pi initializes at startup. */
+export function preparePiTheme(): void {
+  if (themeReady) return;
+  initTheme("dark");
+  themeReady = true;
+}
 
 /** The 256-color index the test theme paints a token with. */
 export function colorCode(token: string): number {
