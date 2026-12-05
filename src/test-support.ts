@@ -4,13 +4,14 @@
  *
  * Nothing here reaches into canvas: a test gives a message, renders it, and reads the lines a user would see.
  */
+import { createRequire } from "node:module";
 import {
   AssistantMessageComponent,
   getMarkdownTheme,
   initTheme,
   type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
-import { setCapabilities } from "@earendil-works/pi-tui";
+import { setCapabilities, setImageTranscoder } from "@earendil-works/pi-tui";
 
 const ANSI =
   /\x1b\[[0-9;]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|\x1b[=>]/g;
@@ -32,6 +33,30 @@ export function kitty(): void {
 /** The terminal draws no pictures. */
 export function noImages(): void {
   setCapabilities({ images: null, trueColor: true, hyperlinks: false });
+}
+
+/** The part of photon's API pi's own transcoder uses. */
+interface Photon {
+  readonly PhotonImage: {
+    new_from_byteslice(bytes: Uint8Array): { get_bytes(): Uint8Array; free(): void };
+  };
+}
+
+/**
+ * Registers the PNG transcoder the way pi's interactive mode does at startup (pi's `loadPngTranscoder`): photon turns
+ * a JPEG, GIF or WebP into the PNG that the Kitty protocol takes. A Kitty terminal without it draws a text fallback.
+ */
+export function useImageTranscoder(): void {
+  const require = createRequire(import.meta.url);
+  const photon = require("@silvia-odwyer/photon-node") as Photon;
+  setImageTranscoder((base64: string) => {
+    const image = photon.PhotonImage.new_from_byteslice(Buffer.from(base64, "base64"));
+    try {
+      return Buffer.from(image.get_bytes()).toString("base64");
+    } finally {
+      image.free();
+    }
+  });
 }
 
 /** An assistant reply whose content is one text block, as pi receives it. */
@@ -96,6 +121,11 @@ export function control(controls: string, name: string): number | undefined {
   return match?.[1] === undefined ? undefined : Number.parseInt(match[1], 10);
 }
 
+/** pi's duck-typed expansion call, as `InteractiveMode.setToolsExpanded` makes it on each chat child. */
+export function setExpanded(component: object, expanded: boolean): void {
+  (component as { setExpanded(expanded: boolean): void }).setExpanded(expanded);
+}
+
 /** What the extension factory returns for pi: the events it registered and the warnings it showed. */
 export interface Loaded {
   readonly api: ExtensionAPI;
@@ -105,14 +135,18 @@ export interface Loaded {
 }
 
 /** A pi run: one `on` registry and a UI that records warnings. */
-export function fakePi(): Loaded {
+export function fakePi(
+  options: { readonly cwd?: string; readonly expanded?: () => boolean } = {},
+): Loaded {
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
   const warnings: string[] = [];
   const ctx = {
+    cwd: options.cwd ?? process.cwd(),
     ui: {
       notify: (message: string, type?: string) => {
         if (type === "warning") warnings.push(message);
       },
+      getToolsExpanded: options.expanded ?? (() => false),
     },
   };
   const api = {

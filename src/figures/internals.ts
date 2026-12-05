@@ -11,6 +11,7 @@ import {
   type TerminalCapabilities,
   getCapabilities,
   getCellDimensions,
+  getImageDimensions,
 } from "@earendil-works/pi-tui";
 
 export interface FigureInternals {
@@ -20,6 +21,7 @@ export interface FigureInternals {
   readonly Spacer: typeof Spacer;
   readonly getCapabilities: () => TerminalCapabilities;
   readonly getCellDimensions: () => CellDimensions;
+  readonly getImageDimensions: typeof getImageDimensions;
 }
 
 /** The internals as pi 1.8.x exports them, which is what a running pi hands the extension. */
@@ -31,6 +33,7 @@ export function piInternals(): FigureInternals {
     Spacer,
     getCapabilities,
     getCellDimensions,
+    getImageDimensions,
   };
 }
 
@@ -44,6 +47,8 @@ export interface InternalsReport {
 interface Probe {
   contentContainer?: { children?: unknown; clear?: unknown };
   lastMessage?: unknown;
+  markdownTheme?: unknown;
+  outputPad?: unknown;
   markdownSlots?: unknown;
 }
 
@@ -66,6 +71,10 @@ function probeAssistantMessage(internals: FigureInternals, missing: string[]): v
   }
   if (!Object.hasOwn(instance, "lastMessage"))
     missing.push("AssistantMessageComponent.lastMessage");
+  // The source below an expanded Figure is pi's Markdown, built with the message's own theme and padding.
+  if (!Object.hasOwn(instance, "markdownTheme"))
+    missing.push("AssistantMessageComponent.markdownTheme");
+  if (!Object.hasOwn(instance, "outputPad")) missing.push("AssistantMessageComponent.outputPad");
 }
 
 function probeImage(internals: FigureInternals, missing: string[]): void {
@@ -79,6 +88,7 @@ function probeImage(internals: FigureInternals, missing: string[]): void {
   } catch {
     missing.push("Image");
   }
+  if (typeof internals.getImageDimensions !== "function") missing.push("getImageDimensions");
 }
 
 /** A cell dimension in pixels: a positive, finite number. */
