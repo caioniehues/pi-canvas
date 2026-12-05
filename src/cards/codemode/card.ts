@@ -20,15 +20,15 @@ import {
 } from "./summarize.ts";
 
 /** Actions a collapsed card lists; edits and failures stay in view beyond it. */
-export const ACTION_PREVIEW_COUNT = 8;
+const ACTION_PREVIEW_COUNT = 8;
 /** Changed lines of all diffs together that a collapsed card shows. */
-export const DIFF_PREVIEW_LINES = 8;
+const DIFF_PREVIEW_LINES = 8;
 /** Output rows, after wrapping, that a collapsed card shows. */
-export const OUTPUT_PREVIEW_LINES = 3;
+const OUTPUT_PREVIEW_LINES = 3;
 /** Script lines shown while it streams in. */
-export const STREAMING_SCRIPT_LINES = 8;
+const STREAMING_SCRIPT_LINES = 8;
 /** Script lines a finished script shows when it called no tools. */
-export const SCRIPT_PREVIEW_LINES = 3;
+const SCRIPT_PREVIEW_LINES = 3;
 
 /** The part of a nested-call record this card reads, from the finished call's tool result message. */
 export interface NestedCallRecord {
@@ -36,7 +36,6 @@ export interface NestedCallRecord {
   name: string;
   /** Omitted when the call's arguments were over pi's size limit. */
   arguments?: Record<string, unknown> | undefined;
-  argumentsBytes?: number | undefined;
   status: "ok" | "error" | "unfinished";
   durationMs?: number | undefined;
   error?: string | undefined;

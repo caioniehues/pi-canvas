@@ -6,9 +6,6 @@
 
 import type { CardIconMode } from "../settings.ts";
 
-/** Which glyph set the cards draw with. */
-export type CardGlyphMode = CardIconMode;
-
 /** Characters for card frames. */
 export interface BoxGlyphs {
   topLeft: string;
@@ -35,7 +32,6 @@ export interface StatusGlyphs {
   success: string;
   error: string;
   warning: string;
-  info: string;
 }
 
 /** Row markers of the codemode card. */
@@ -84,7 +80,7 @@ const UNICODE: GlyphSet = {
   spinner: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
   tree: { branch: "├─", last: "└─", vertical: "│" },
   bracket: { left: "⟨", right: "⟩" },
-  status: { pending: "◌", running: "⟳", success: "✔", error: "✘", warning: "⚠", info: "•" },
+  status: { pending: "◌", running: "⟳", success: "✔", error: "✘", warning: "⚠" },
   marks: { cancelled: "⊘", edit: "✎" },
   text: { sep: " · ", ellipsis: "…", minus: "−", lineBreak: " ↵ ", chevron: " › ", dash: "—" },
 };
@@ -101,7 +97,6 @@ const NERD: GlyphSet = {
     success: "\uf00c",
     error: "\uf00d",
     warning: "\uf12a",
-    info: "\uf129",
   },
   marks: { cancelled: "\uf04d", edit: "\uea73" },
   text: { ...UNICODE.text },
@@ -128,13 +123,12 @@ const ASCII: GlyphSet = {
     success: "[+]",
     error: "[-]",
     warning: "[!]",
-    info: "[i]",
   },
   marks: { cancelled: "[#]", edit: "~" },
   text: { sep: " | ", ellipsis: "...", minus: "-", lineBreak: " \\n ", chevron: " > ", dash: "-" },
 };
 
-const SETS: Record<CardGlyphMode, GlyphSet> = { unicode: UNICODE, nerd: NERD, ascii: ASCII };
+const SETS: Record<CardIconMode, GlyphSet> = { unicode: UNICODE, nerd: NERD, ascii: ASCII };
 
 /** Characters for card frames in the active glyph set. */
 export const BOX: BoxGlyphs = { ...UNICODE.box };
@@ -157,7 +151,7 @@ export const STATUS_GLYPHS: StatusGlyphs = { ...UNICODE.status };
 /** Codemode row markers in the active glyph set. */
 export const MARKS: MarkGlyphs = { ...UNICODE.marks };
 
-let activeMode: CardGlyphMode = "unicode";
+let activeMode: CardIconMode = "unicode";
 let epoch = 0;
 
 /** Number of glyph set changes so far; part of every card's cache key. */
@@ -165,16 +159,11 @@ export function cardGlyphEpoch(): number {
   return epoch;
 }
 
-/** The glyph set cards currently draw with. */
-export function cardGlyphMode(): CardGlyphMode {
-  return activeMode;
-}
-
 /**
  * Switches every card to a glyph set. The exported objects are updated in place, so cards already on screen pick the
  * new set up on their next render. Returns whether anything changed.
  */
-export function setCardGlyphMode(mode: CardGlyphMode): boolean {
+export function setCardGlyphMode(mode: CardIconMode): boolean {
   if (mode === activeMode) return false;
   const set = SETS[mode];
   Object.assign(BOX, set.box);

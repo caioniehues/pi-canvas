@@ -37,7 +37,7 @@ export interface Settings {
   readonly cards: CardsSettings;
 }
 
-export const DEFAULTS: Settings = {
+const DEFAULTS: Settings = {
   figures: { enabled: true, tableCharts: true, maxRows: 30 },
   cards: { enabled: true, icons: "unicode", exclude: [] },
 };
@@ -52,12 +52,12 @@ export interface SettingsLoad {
 }
 
 /** `canvas.json` in pi's agent directory, which `PI_CODING_AGENT_DIR` and `--agent-dir` move; read on every call. */
-export function settingsPath(): string {
+function settingsPath(): string {
   return join(getAgentDir(), "canvas.json");
 }
 
 /** What the file holds, or the defaults and why. A missing file gives the defaults and no warning. */
-export function readSettings(file: string = settingsPath()): SettingsLoad {
+function readSettings(file: string = settingsPath()): SettingsLoad {
   let text: string;
   try {
     text = readFileSync(file, "utf8");
@@ -205,10 +205,7 @@ export function warnInvalid(store: SettingsStore, notify: (message: string) => v
 }
 
 /** Writes the file, as `/canvas` does. Returns why it could not be written, or undefined when it was. */
-export function writeSettings(
-  settings: Settings,
-  file: string = settingsPath(),
-): string | undefined {
+function writeSettings(settings: Settings, file: string = settingsPath()): string | undefined {
   try {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`, "utf8");

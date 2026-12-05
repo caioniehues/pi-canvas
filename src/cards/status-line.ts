@@ -4,7 +4,7 @@ import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { BRACKET, SPINNER_FRAMES, STATUS_GLYPHS, TEXT } from "./symbols.ts";
 
 /** What the header's icon says about the call. */
-export type StatusIcon = "pending" | "running" | "success" | "error" | "warning" | "info";
+export type StatusIcon = "pending" | "running" | "success" | "error" | "warning";
 
 /** Fields of a header row. */
 export interface StatusLineOptions {
@@ -23,13 +23,12 @@ const ICON_COLORS: Record<Exclude<StatusIcon, "running">, ThemeColor> = {
   success: "success",
   error: "error",
   warning: "warning",
-  info: "accent",
 };
 
 const flat = (value: string) => value.replace(/\r\n?|\n/g, " ");
 
 /** The styled glyph for an icon; a running icon is the spinner frame when one is given. */
-export function statusIcon(icon: StatusIcon, theme: Theme, spinnerFrame?: number): string {
+function statusIcon(icon: StatusIcon, theme: Theme, spinnerFrame?: number): string {
   if (icon === "running") {
     const index = spinnerFrame === undefined ? undefined : spinnerFrame % SPINNER_FRAMES.length;
     const glyph = index === undefined ? STATUS_GLYPHS.running : (SPINNER_FRAMES[index] ?? "");

@@ -28,7 +28,7 @@ export function resultText(result: CardResult | undefined): string | undefined {
 }
 
 /** Text with pi's trailing `[...]` notice split off, as read, grep, find and ls append it. */
-export interface Noticed {
+interface Noticed {
   body: string;
   notice: string | undefined;
 }

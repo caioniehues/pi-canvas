@@ -26,7 +26,7 @@ export function scriptTitle(code: string): string | undefined {
 }
 
 /** The output a script produced, without the header that frames it for the model. */
-export interface ScriptOutput {
+interface ScriptOutput {
   text: string;
   /** Wall time from the result header, in milliseconds. */
   wallTimeMs: number | undefined;

@@ -17,10 +17,9 @@ export interface OutputPaneOptions {
   expandHint: string;
 }
 
-/** The visible rows and how many were hidden. */
-export interface OutputPane {
+/** The rows a pane shows. */
+interface OutputPane {
   lines: string[];
-  hidden: number;
 }
 
 /** Split terminal output into rows. Text after a bare CR wins, as a progress bar overwrites its line. */
@@ -33,7 +32,7 @@ export function formatOutputPane(options: OutputPaneOptions, theme: Theme): Outp
   const edge = options.edge ?? "head";
   const styled = options.lines.map((line) => options.styleLine?.(line) ?? line);
   const limit = Math.max(0, options.collapsedMaxLines);
-  if (options.expanded || styled.length <= limit) return { lines: styled, hidden: 0 };
+  if (options.expanded || styled.length <= limit) return { lines: styled };
 
   const hidden = styled.length - limit;
   const shown = edge === "tail" ? styled.slice(styled.length - limit) : styled.slice(0, limit);
@@ -42,5 +41,5 @@ export function formatOutputPane(options: OutputPaneOptions, theme: Theme): Outp
       ? `${TEXT.ellipsis} (${hidden} earlier ${hidden === 1 ? "line" : "lines"}, showing ${limit} of ${styled.length})`
       : `${TEXT.ellipsis} ${hidden} more ${hidden === 1 ? "line" : "lines"}`;
   const marker = `${theme.fg("dim", `${label} (`)}${options.expandHint}${theme.fg("dim", ")")}`;
-  return { lines: edge === "tail" ? [marker, ...shown] : [...shown, marker], hidden };
+  return { lines: edge === "tail" ? [marker, ...shown] : [...shown, marker] };
 }

@@ -201,7 +201,7 @@ export function plain(lines: readonly string[]): readonly string[] {
 }
 
 /** One picture as the terminal receives it: its Kitty controls and its base64 payload, chunks joined. */
-export interface Picture {
+interface Picture {
   readonly controls: string;
   readonly base64: string;
 }

@@ -17,7 +17,7 @@ import { TEXT } from "../symbols.ts";
 import { lines, resultText } from "./common.ts";
 
 /** Output rows a collapsed generic card shows. */
-export const GENERIC_PREVIEW_LINES = 4;
+const GENERIC_PREVIEW_LINES = 4;
 
 // Parsing a huge payload only to cut its tree to a few rows would stall the UI.
 const JSON_TREE_MAX_CHARS = 64 * 1024;

@@ -5,7 +5,7 @@
  * `renderResult` stored on the row state, and leaves the result slot empty so the call appears once.
  */
 
-import type { Theme, ThemeColor, ToolRenderers } from "@earendil-works/pi-coding-agent";
+import type { Theme, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import { type Component, Container, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import {
   type CardState,
@@ -36,7 +36,6 @@ export interface CardInput {
   isError: boolean;
   expanded: boolean;
   executionStarted: boolean;
-  argsComplete: boolean;
   /** Live while the call runs, final once it settles; undefined before it starts. */
   elapsedMs: number | undefined;
   cwd: string;
@@ -57,13 +56,12 @@ export interface CardInput {
 export interface CardSnapshot {
   /** `framed` draws the rounded frame; `inline` draws the header with the body under it. */
   variant: "framed" | "inline";
-  status: Omit<StatusLineOptions, "icon" | "spinnerFrame"> & { icon?: StatusIcon | undefined };
+  status: Omit<StatusLineOptions, "icon" | "spinnerFrame">;
   headerMeta?: string | undefined;
   footerMeta?: string | undefined;
   sections?: FrameSection[] | undefined;
   /** Overrides the state derived from the call's lifecycle, as for a warning. */
   state?: CardState | undefined;
-  borderColor?: ThemeColor | undefined;
 }
 
 /** Builds a card for one tool. */
@@ -75,7 +73,6 @@ interface View {
   isError: boolean;
   expanded: boolean;
   executionStarted: boolean;
-  argsComplete: boolean;
   durationMs: number | undefined;
   cwd: string;
   toolCallId: string;
@@ -101,7 +98,7 @@ type RenderResult = NonNullable<ToolRenderers["renderResult"]>;
 type Context = Parameters<RenderCall>[2];
 
 /** Spinner frame period, and how often a running card redraws. */
-export const TICK_MS = 100;
+const TICK_MS = 100;
 // A row that has not been drawn for this long is gone from the transcript, so its timer stops.
 const STALE_MS = 5_000;
 
@@ -143,7 +140,6 @@ function viewOf(context: Context): View {
     isError: context.isError,
     expanded: context.expanded,
     executionStarted: context.executionStarted,
-    argsComplete: context.argsComplete,
     durationMs: context.durationMs,
     cwd: context.cwd,
     toolCallId: context.toolCallId,
@@ -242,7 +238,6 @@ class Card implements Component {
       isError: view.isError,
       expanded: view.expanded,
       executionStarted: view.executionStarted,
-      argsComplete: view.argsComplete,
       elapsedMs: elapsedOf(view, state),
       cwd: view.cwd,
       toolCallId: view.toolCallId,
@@ -254,7 +249,7 @@ class Card implements Component {
     };
     const snapshot = this.build(input);
     const cardState = snapshot.state ?? phase;
-    const icon = snapshot.status.icon ?? DEFAULT_ICON[cardState];
+    const icon = DEFAULT_ICON[cardState];
     const header = renderStatusLine(
       { ...snapshot.status, icon, spinnerFrame: running ? frame : undefined },
       this.theme,
@@ -270,7 +265,6 @@ class Card implements Component {
               state: cardState,
               sections: snapshot.sections,
               applyBg: true,
-              borderColor: snapshot.borderColor,
             },
             this.theme,
           )

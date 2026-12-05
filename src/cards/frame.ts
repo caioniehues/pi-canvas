@@ -8,11 +8,10 @@ import { BOX, TEXT } from "./symbols.ts";
 /** Lifecycle state of a card; it picks the border color and background. */
 export type CardState = "pending" | "running" | "success" | "warning" | "error";
 
-/** A body section. A label draws a titled divider above it; `separator` draws a plain one. */
+/** A body section. A label draws a titled divider above it. */
 export interface FrameSection {
   label?: string | undefined;
   lines: readonly string[];
-  separator?: boolean | undefined;
 }
 
 /** Everything a frame draws, at one width. */
@@ -26,8 +25,6 @@ export interface FrameOptions {
   sections?: readonly FrameSection[] | undefined;
   /** Paint the state's background behind the card. */
   applyBg?: boolean | undefined;
-  /** Override the state's border color. */
-  borderColor?: ThemeColor | undefined;
 }
 
 /** Border cells between a corner and the label. */
@@ -41,7 +38,7 @@ export function frameContentWidth(width: number): number {
 }
 
 /** Border color for a state: accent while it runs, dim once it settles, red or yellow when it goes wrong. */
-export function stateBorderColor(state: CardState | undefined): ThemeColor {
+function stateBorderColor(state: CardState | undefined): ThemeColor {
   if (state === "error") return "error";
   if (state === "warning") return "warning";
   if (state === "running" || state === "pending") return "accent";
@@ -49,7 +46,7 @@ export function stateBorderColor(state: CardState | undefined): ThemeColor {
 }
 
 /** Background token for a state, matching pi's own tool rows. */
-export function stateBg(state: CardState): ThemeBg {
+function stateBg(state: CardState): ThemeBg {
   if (state === "error") return "toolErrorBg";
   if (state === "running" || state === "pending") return "toolPendingBg";
   return "toolSuccessBg";
@@ -58,7 +55,7 @@ export function stateBg(state: CardState): ThemeBg {
 /** Draw a framed card. Every returned line is exactly `width` columns wide. */
 export function renderFrame(options: FrameOptions, theme: Theme): string[] {
   const width = Math.max(0, options.width);
-  const color = options.borderColor ?? stateBorderColor(options.state);
+  const color = stateBorderColor(options.state);
   const border = (text: string) => theme.fg(color, text);
   const contentWidth = frameContentWidth(width);
   const cap = BOX.horizontal.repeat(CAP_CELLS);
@@ -74,8 +71,8 @@ export function renderFrame(options: FrameOptions, theme: Theme): string[] {
   ];
 
   const sections = options.sections?.length ? options.sections : [{ lines: [] }];
-  sections.forEach((section, index) => {
-    if (section.label || (section.separator && index > 0)) {
+  for (const section of sections) {
+    if (section.label) {
       lines.push(bar(BOX.teeRight, BOX.teeLeft, section.label, width, border, cap));
     }
     for (const line of section.lines.flatMap((entry) => entry.split("\n"))) {
@@ -83,7 +80,7 @@ export function renderFrame(options: FrameOptions, theme: Theme): string[] {
         lines.push(contentRow(wrapped, contentWidth, border));
       }
     }
-  });
+  }
 
   // A clipped bottom border would drop trailing facts such as the exit code, so a footer that does not fit becomes
   // body rows above a plain border.

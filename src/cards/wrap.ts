@@ -3,7 +3,7 @@
 import { visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 
 /** Below this many text columns the hanging wrap is skipped. */
-export const MIN_HANGING_ROOM = 8;
+const MIN_HANGING_ROOM = 8;
 
 /**
  * Wraps `text` to the columns left after `prefix` and returns the rows joined with "\n".

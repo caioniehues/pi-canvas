@@ -53,7 +53,7 @@ function rows(settings: Settings): SettingItem[] {
 }
 
 /** One row's value applied to the settings. An unknown row leaves them as they are. */
-export function setSetting(settings: Settings, id: string, value: string): Settings {
+function setSetting(settings: Settings, id: string, value: string): Settings {
   switch (id) {
     case "figures.enabled":
       return { ...settings, figures: { ...settings.figures, enabled: value === "true" } };

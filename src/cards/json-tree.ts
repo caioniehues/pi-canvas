@@ -30,7 +30,7 @@ export const JSON_TREE_EXPANDED: JsonTreeOptions = {
 const INLINE_LEN = 60;
 
 /** Cut plain text to a width, ending in the glyph set's ellipsis when cut. Unlike pi-tui's truncation it adds no escape codes. */
-export function clipText(text: string, maxWidth: number): string {
+function clipText(text: string, maxWidth: number): string {
   if (visibleWidth(text) <= maxWidth) return text;
   const ellipsis = TEXT.ellipsis;
   const room = maxWidth - visibleWidth(ellipsis);
