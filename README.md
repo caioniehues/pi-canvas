@@ -26,8 +26,6 @@ A closed `svg` fence in an assistant reply becomes a picture:
 - Text draws with the system fonts plus a bundled fallback font.
 - Ctrl+O, pi's own expand key, shows the source below each Figure and hides it again. The source is drawn as pi draws
   code, so it can be read and copied.
-- With pi-fluid loaded, a Figure waits until pi-fluid has shown the text above it, so no picture appears above text
-  that is still hidden; the fence stays code until then. Without pi-fluid, a Figure appears when its fence closes.
 
 A closed `chart` fence becomes a chart, in pi-unicode-charts' format:
 
@@ -85,14 +83,31 @@ In an interactive session whose terminal draws pictures, canvas adds one short s
 100 tokens, counted by `gpt-tokenizer`) that names these figures and the `chart` types, so the model writes them without
 being asked. Print mode, RPC mode and a terminal without pictures get no hint and pay no tokens for it.
 
+### With pi-fluid
+
+pi-fluid reveals a reply a little behind the network, so a picture can arrive before the text above it. canvas holds
+each Figure until pi-fluid reports that the text above it is fully shown, and the fence stays code until then. The
+frame that finishes the text is the frame that draws the picture; canvas sets no timer of its own.
+
+This needs the `canvas-signal` branch of pi-fluid, which publishes the read-only reveal signal
+(`globalThis.__piFluid.reveal`, version 1). Until that branch merges, load pi-fluid from a checkout of it:
+
+```sh
+pi -e /path/to/pi-fluid-canvas-signal
+```
+
+Without pi-fluid, a Figure appears as soon as its fence closes. An older pi-fluid publishes no signal, so canvas treats
+it as absent: the pictures still draw, and they do not wait.
+
 ## Cards
 
 Each tool call is drawn as a card for oh-my-pi: the call in the top border, the result in the body, and its facts in
 the bottom border.
 
 - While a `bash` call runs, the border is the accent color, a spinner turns and a timer counts.
-- Once it settles, the last 10 output rows stay, and the bottom border holds the wall time, the timeout and the exit
-  code. A failed command draws a red border, an aborted one a yellow border.
+- Once it settles, the last 10 output rows stay, and the bottom border holds the wall time, the timeout when the
+  call set one, and the exit code of a failed command. A failed command draws a red border, an aborted one a yellow
+  border.
 - `read` is one line naming the range while it runs, then the lines numbered from the offset, with pi's
   continuation notice in the bottom border.
 - `edit` previews the diff from the arguments while they stream, then draws pi's diff with `+added/-removed` in the
@@ -151,17 +166,41 @@ takes effect at the next `/reload`.
 
 ## Load it
 
+From a checkout of this repository:
+
+```sh
+pi install /absolute/path/to/pi-canvas
+```
+
+`pi install` writes the package to `~/.pi/agent/settings.json`, and the package's manifest loads `figures.ts` and
+`cards.ts` together. To add it by hand instead, put the checkout in `packages`:
+
+```json
+{
+  "packages": ["/absolute/path/to/pi-canvas"]
+}
+```
+
+To try it without changing your settings:
+
 ```sh
 pi -e ./figures.ts -e ./cards.ts
 ```
 
-Or add the checkout to `packages` in `~/.pi/agent/settings.json`. Both extensions live in this one package and can be
-loaded on their own.
+Both extensions live in this one package and can be loaded on their own; `-e ./cards.ts` gives tool cards without
+figures.
 
 ## Known limit
 
 In regular (not fullscreen) mode, a picture placed directly can disappear from the terminal's own scrollback. Kitty
-graphics terminals such as Ghostty and Rex do this. Use fullscreen mode to keep pictures in the transcript.
+graphics terminals such as Ghostty and Rex do this ([can1357/oh-my-pi#17650](https://github.com/can1357/oh-my-pi/issues/17650)).
+Fullscreen mode avoids it. It is pi's default mode, and this makes it explicit:
+
+```json
+{
+  "tuiMode": "fullscreen"
+}
+```
 
 ## Develop
 
