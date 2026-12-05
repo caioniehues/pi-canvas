@@ -120,4 +120,25 @@ describe("bash card", () => {
     expect(drawn).toContain("building");
     expect(drawn.split("\n").at(-1)).toContain("aborted");
   });
+
+  it("moves the facts into the body when they do not fit the bottom border", () => {
+    const row = settled({ command: "tsc", timeout: 120 }, "boom\n\nCommand exited with code 2", {
+      isError: true,
+      durationMs: 5_120,
+    });
+    const drawn = plain(draw(bash, row, 40));
+
+    expect(drawn).toContain("Wall: 5.12s");
+    expect(drawn).toContain("Exit: 2");
+    expect(drawn.split("\n").at(-1)).toMatch(/^ ╰─+╯$/);
+  });
+
+  it("shows the last frame of a progress bar", () => {
+    const row = settled({ command: "make" }, "10%\r50%\r100%\ndone");
+    const drawn = plain(draw(bash, row, 80));
+
+    expect(drawn).toContain("100%");
+    expect(drawn).not.toContain("10%");
+    expect(drawn).toContain("done");
+  });
 });
