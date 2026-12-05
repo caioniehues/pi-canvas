@@ -15,9 +15,19 @@ describe("an SVG source before it is drawn", () => {
     expect(sanitizeSvg(source)).toBe(source);
   });
 
-  it("loses an inline image too, so no SVG source draws a picture inside a picture", () => {
+  it("keeps an embedded image, which needs no file and no network", () => {
     const source = '<svg><image href="data:image/png;base64,iVBORw0KGgo="/></svg>';
-    expect(sanitizeSvg(source)).toBe("<svg><image/></svg>");
+    expect(sanitizeSvg(source)).toBe(source);
+  });
+
+  it("keeps an embedded image behind xlink:href too", () => {
+    const source = '<svg><image xlink:href="data:image/gif;base64,R0lGOD"/></svg>';
+    expect(sanitizeSvg(source)).toBe(source);
+  });
+
+  it("loses any other scheme", () => {
+    const source = '<svg><image href="data:text/html;base64,PHNjcmlwdD4="/></svg>';
+    expect(sanitizeSvg(source)).not.toContain("data:text/html");
   });
 
   it("loses a foreignObject and everything inside it", () => {

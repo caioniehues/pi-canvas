@@ -25,8 +25,8 @@ describe("the card every tool shares", () => {
     const row = newRow({ command: "ls -la" });
     const lines = draw(bash, row, 60);
 
-    expect(plain(lines).split("\n")[0]).toMatch(/^ ╭─── ◌ Bash ─+╮$/);
-    expect(plain(lines)).toContain("$ ls -la");
+    expect(plain(lines).split("\n")[0]).toMatch(/^ ╭─── ◌ Bash: ls -la ─+╮$/);
+    expect(lines).toHaveLength(2);
     expect(plain(lines)).not.toContain("Wall:");
     expect(row.invalidations).toBe(0);
   });

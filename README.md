@@ -105,9 +105,10 @@ Each tool call is drawn as a card for oh-my-pi: the call in the top border, the 
 the bottom border.
 
 - While a `bash` call runs, the border is the accent color, a spinner turns and a timer counts.
-- Once it settles, the last 10 output rows stay, and the bottom border holds the wall time, the timeout when the
-  call set one, and the exit code of a failed command. A failed command draws a red border, an aborted one a yellow
-  border.
+- The command sits in the top border (its first line, cut to fit; `ctrl+o` shows all of it). Once the call settles, the
+  last 10 output rows stay and the bottom border holds the wall time, the timeout (or `none` when the call set none)
+  and `Exit` with the exit code (`Exit: 0` on success, `none` when the command never exited). A failed command draws a
+  red border, an aborted one a yellow border.
 - `read` is one line naming the range while it runs, then the lines numbered from the offset, with pi's
   continuation notice in the bottom border.
 - `edit` previews the diff from the arguments while they stream, then draws pi's diff with `+added/-removed` in the

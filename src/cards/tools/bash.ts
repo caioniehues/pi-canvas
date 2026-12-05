@@ -1,4 +1,5 @@
-// Bash card: the command, its output following the tail, and wall time, timeout and exit code in the bottom border.
+// Bash card: the command in the top border, its output following the tail in the body, and wall time, timeout and
+// exit code in the bottom border.
 
 import type { CardBuilder } from "../card.ts";
 import type { FrameSection } from "../frame.ts";
@@ -8,10 +9,10 @@ import { TEXT } from "../symbols.ts";
 import { lines, numberArg, resultText, stringArg } from "./common.ts";
 
 /** Output rows a collapsed bash card shows. */
-export const BASH_PREVIEW_LINES = 10;
+const BASH_PREVIEW_LINES = 10;
 
 /** What pi appends to bash output, parsed. */
-export interface BashOutcome {
+interface BashOutcome {
   output: string;
   exitCode: number | undefined;
   /** `timed out`, `aborted` or another one-line status. */
@@ -27,7 +28,7 @@ const STATUS =
 const TRUNCATION = /(?:^|\n\n)\[(Showing [^\n]*?)\. Full output: ([^\n\]]+)\]\s*$/;
 
 /** Split pi's bash result into the command's own output and the facts pi appended to it. */
-export function parseBashOutput(text: string): BashOutcome {
+function parseBashOutput(text: string): BashOutcome {
   let output = text;
   let exitCode: number | undefined;
   let note: string | undefined;
@@ -55,6 +56,12 @@ export function parseBashOutput(text: string): BashOutcome {
   return { output, exitCode, note, fullOutputPath, truncated };
 }
 
+/** The command's first line, which is what the top border can say; the full command waits for the expanded view. */
+function commandLine(command: string): string | undefined {
+  const line = command.split("\n")[0]?.trim();
+  return line ? line : undefined;
+}
+
 /** Draws a bash call. */
 export const bashCard: CardBuilder = (input) => {
   const { theme } = input;
@@ -64,10 +71,13 @@ export const bashCard: CardBuilder = (input) => {
   const outcome = text === undefined ? undefined : parseBashOutput(text);
   const output = outcome?.output.trimEnd() ?? "";
 
-  const commandLines = lines(command || " ").map(
-    (line, index) => `${theme.fg("dim", index === 0 ? "$" : " ")} ${theme.fg("text", line)}`,
-  );
-  const sections: FrameSection[] = [{ lines: commandLines }];
+  const sections: FrameSection[] = [];
+  if (input.expanded && command.trim()) {
+    sections.push({
+      label: theme.fg("dim", "Command"),
+      lines: lines(command).map((line) => theme.fg("text", line)),
+    });
+  }
   if (output) {
     const pane = formatOutputPane(
       {
@@ -90,11 +100,26 @@ export const bashCard: CardBuilder = (input) => {
     });
   }
 
+  // A pending call has not started, a running one reports the time so far and the timeout it was given, and a
+  // finished one always reports all three facts, even when the call set no timeout and pi reported no exit code.
   const facts: string[] = [];
-  if (input.elapsedMs !== undefined) facts.push(`Wall: ${formatDuration(input.elapsedMs)}`);
-  if (timeout !== undefined) facts.push(`Timeout: ${timeout}s`);
-  if (outcome?.exitCode !== undefined && outcome.exitCode !== 0) {
-    facts.push(theme.fg("error", `Exit: ${outcome.exitCode}`));
+  if (input.phase !== "pending") {
+    facts.push(
+      `Wall: ${input.elapsedMs === undefined ? TEXT.dash : formatDuration(input.elapsedMs)}`,
+      `Timeout: ${timeout === undefined ? "none" : `${timeout}s`}`,
+    );
+  }
+  if (outcome !== undefined && !input.isPartial) {
+    // pi appends the exit code to the output only when the command failed, so a result that is not an error
+    // exited 0; an abort or a timeout throws before there is any code.
+    const exit = outcome.exitCode ?? (input.isError ? undefined : 0);
+    facts.push(
+      exit === undefined
+        ? "Exit: none"
+        : exit === 0
+          ? `Exit: ${exit}`
+          : theme.fg("error", `Exit: ${exit}`),
+    );
   }
   if (outcome?.note) {
     facts.push(theme.fg(outcome.note === "aborted" ? "warning" : "error", outcome.note));
@@ -102,9 +127,9 @@ export const bashCard: CardBuilder = (input) => {
 
   return {
     variant: "framed",
-    status: { title: "Bash" },
+    status: { title: "Bash", description: commandLine(command) },
     footerMeta: facts.length > 0 ? theme.fg("dim", facts.join(TEXT.sep)) : undefined,
-    sections,
+    sections: sections.length > 0 ? sections : [{ lines: [] }],
     state: outcome?.note === "aborted" ? "warning" : undefined,
   };
 };
