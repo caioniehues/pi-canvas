@@ -1,8 +1,12 @@
 /**
  * The test harness for seam B: the tool renderer that `registerToolRenderer` resolves, driven the way pi's tool row
  * drives it. A test gives a row its arguments, its result and its lifecycle flags, renders it, and reads the lines a
- * user would see.
+ * user would see. Every `loadCards()` call owns a throwaway agent directory, so no test reads the user's
+ * `canvas.json`.
  */
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
   type ExtensionAPI,
@@ -64,14 +68,37 @@ export function plain(lines: readonly string[]): string {
 /** The tool renderer the extension registered with pi, and a lookup that fails for a tool canvas must draw. */
 export interface Loaded {
   renderer: ToolRendererResolver;
+  /** The agent directory this load reads, which the test writes `canvas.json` into. */
+  agentDir: string;
+  /** The warnings the entry showed at session start. */
+  warnings: string[];
   card(toolName: string): ToolRenderers;
+  start(): Promise<void>;
 }
 
-/** Loads the extension into a fake pi and returns what it registered. */
-export function loadCards(): Loaded {
+/** Where a load reads `canvas.json`, and a file to write there before the entry loads. */
+export interface LoadOptions {
+  readonly agentDir?: string;
+  readonly canvas?: unknown;
+}
+
+/**
+ * Loads the extension into a fake pi and returns what it registered. Like seam A's `fakePi`, every load owns a
+ * throwaway agent directory, so no test reads the user's `canvas.json`.
+ */
+export function loadCards(options: LoadOptions = {}): Loaded {
+  const agentDir = options.agentDir ?? mkdtempSync(join(tmpdir(), "canvas-cards-"));
+  process.env.PI_CODING_AGENT_DIR = agentDir;
+  if (options.canvas !== undefined) {
+    writeFileSync(join(agentDir, "canvas.json"), JSON.stringify(options.canvas));
+  }
   let resolver: ToolRendererResolver | undefined;
+  const handlers: ((event: unknown, ctx: unknown) => unknown)[] = [];
+  const warnings: string[] = [];
   const api = {
-    on: () => undefined,
+    on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
+      if (name === "session_start") handlers.push(handler);
+    },
     registerToolRenderer: (value: ToolRendererResolver) => {
       resolver = value;
     },
@@ -81,10 +108,22 @@ export function loadCards(): Loaded {
   const registered = resolver;
   return {
     renderer: registered,
+    agentDir,
+    warnings,
     card: (toolName) => {
       const renderers = registered(toolName, () => undefined);
       if (renderers === undefined) throw new Error(`${toolName} resolved to no card`);
       return renderers;
+    },
+    start: async () => {
+      const ctx = {
+        ui: {
+          notify: (message: string, type?: string) => {
+            if (type === "warning") warnings.push(message);
+          },
+        },
+      };
+      for (const handler of handlers) await handler({}, ctx);
     },
   };
 }

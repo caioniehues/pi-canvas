@@ -126,6 +126,10 @@ describe("a canvas.json that canvas cannot use", () => {
       { figures: { enabled: 1 } },
       { figures: { tableCharts: null } },
       { figures: { maxRows: 61 } },
+      { cards: { enabled: "yes" } },
+      { cards: { icons: "emoji" } },
+      { cards: { exclude: "bash" } },
+      { cards: { exclude: [""] } },
     ];
     for (const contents of files) {
       const pi = fakePi();

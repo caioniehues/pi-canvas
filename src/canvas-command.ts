@@ -8,16 +8,10 @@
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { getSettingsListTheme } from "@earendil-works/pi-coding-agent";
 import { SettingsList, type SettingItem } from "@earendil-works/pi-tui";
-import type { Settings } from "./settings.ts";
+import { setCardGlyphMode } from "./cards/symbols.ts";
+import type { CardIconMode, Settings, SettingsStore } from "./settings.ts";
 
-/** The live settings of one extension load, and the file behind them. */
-export interface SettingsStore {
-  current(): Settings;
-  /** Writes and applies `next`; returns why the file could not be written, or undefined when it was. */
-  update(next: Settings): string | undefined;
-}
-
-/** The rows `/canvas` shows. #15 adds the cards rows here. */
+/** The rows `/canvas` shows. */
 function rows(settings: Settings): SettingItem[] {
   return [
     {
@@ -41,18 +35,41 @@ function rows(settings: Settings): SettingItem[] {
       currentValue: String(settings.figures.maxRows),
       values: ["12", "20", "30", "40", "60"],
     },
+    {
+      id: "cards.enabled",
+      label: "Cards",
+      description: "Draw each tool call as a framed card.",
+      currentValue: String(settings.cards.enabled),
+      values: ["true", "false"],
+    },
+    {
+      id: "cards.icons",
+      label: "Card icons",
+      description: "Unicode, Nerd Font or ASCII symbols in cards.",
+      currentValue: settings.cards.icons,
+      values: ["unicode", "nerd", "ascii"],
+    },
   ];
+}
+
+/** A row value as one of the three glyph sets; a value no row offers leaves the unicode set. */
+function iconMode(value: string): CardIconMode {
+  return value === "nerd" || value === "ascii" ? value : "unicode";
 }
 
 /** One row's value applied to the settings. An unknown row leaves them as they are. */
 export function setSetting(settings: Settings, id: string, value: string): Settings {
   switch (id) {
     case "figures.enabled":
-      return { figures: { ...settings.figures, enabled: value === "true" } };
+      return { ...settings, figures: { ...settings.figures, enabled: value === "true" } };
     case "figures.tableCharts":
-      return { figures: { ...settings.figures, tableCharts: value === "true" } };
+      return { ...settings, figures: { ...settings.figures, tableCharts: value === "true" } };
     case "figures.maxRows":
-      return { figures: { ...settings.figures, maxRows: Number(value) } };
+      return { ...settings, figures: { ...settings.figures, maxRows: Number(value) } };
+    case "cards.enabled":
+      return { ...settings, cards: { ...settings.cards, enabled: value === "true" } };
+    case "cards.icons":
+      return { ...settings, cards: { ...settings.cards, icons: iconMode(value) } };
     default:
       return settings;
   }
@@ -72,9 +89,13 @@ export async function runCanvasCommand(
         10,
         getSettingsListTheme(),
         (id, value) => {
-          const error = store.update(setSetting(store.current(), id, value));
+          const next = setSetting(store.current(), id, value);
+          const error = store.update(next);
           if (error !== undefined) {
             ctx.ui.notify(`canvas: cannot write canvas.json: ${error}`, "error");
+          } else {
+            // Cards already on screen redraw with the new set; new rows start with it.
+            setCardGlyphMode(next.cards.icons);
           }
           tui.requestRender();
         },

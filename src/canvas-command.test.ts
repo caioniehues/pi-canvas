@@ -6,9 +6,12 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Component } from "@earendil-works/pi-tui";
+import type { ToolRenderers } from "@earendil-works/pi-coding-agent";
+import { Text, type Component } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeFigures } from "./figures/index.ts";
+import { setCardGlyphMode } from "./cards/symbols.ts";
+import { draw as drawCard, loadCards, plain as plainCard, settled } from "./cards/test-support.ts";
 import {
   type CustomFactory,
   type Loaded,
@@ -37,6 +40,7 @@ let loaded: Loaded | undefined;
 afterEach(async () => {
   await loaded?.shutdown();
   loaded = undefined;
+  setCardGlyphMode("unicode");
 });
 
 /** The menu pi shows, as the test drives it: the factory runs, the test renders and presses keys, then cancels. */
@@ -76,9 +80,13 @@ async function openCanvas(
 }
 
 /** What "/canvas" wrote, read back as the file the user would see. */
-function written(agentDir: string): { figures: Record<string, unknown> } {
+function written(agentDir: string): {
+  figures: Record<string, unknown>;
+  cards: Record<string, unknown>;
+} {
   return JSON.parse(readFileSync(join(agentDir, "canvas.json"), "utf8")) as {
     figures: Record<string, unknown>;
+    cards: Record<string, unknown>;
   };
 }
 
@@ -116,6 +124,49 @@ describe("/canvas", () => {
     expect(pictureLines(renderReply(reply(`Here:\n\n${TABLE}\n\nDone.`), 100))).toHaveLength(0);
     // The figures themselves stay on.
     expect(pictureLines(renderReply(reply(`Here:\n\n${FENCE}`), 80))).toHaveLength(1);
+  });
+
+  it("turns cards off, writes the file, and a new row is pi's own", async () => {
+    kitty();
+    const menu = canvasMenu();
+    const { done } = await openCanvas(menu);
+    expect(plain(menu.lines(100)).join("\n")).toContain("Cards");
+    // Rows: figures.enabled, figures.tableCharts, figures.maxRows, cards.enabled, cards.icons.
+    const cards = loadCards({ agentDir: loaded?.agentDir ?? "" });
+    menu.press("\x1b[B");
+    menu.press("\x1b[B");
+    menu.press("\x1b[B");
+    menu.press("\r");
+    menu.press("\x1b");
+    await done;
+
+    expect(written(loaded?.agentDir ?? "").cards).toEqual({
+      enabled: false,
+      icons: "unicode",
+      exclude: [],
+    });
+    const own: ToolRenderers = { renderCall: () => new Text("pi's own bash row", 0, 0) };
+    expect(cards.renderer("bash", () => own)).toBe(own);
+  });
+
+  it("cycles card icons, writes the file, and a new row draws with the new set", async () => {
+    kitty();
+    const menu = canvasMenu();
+    const { done } = await openCanvas(menu);
+    const cards = loadCards({ agentDir: loaded?.agentDir ?? "" });
+    // Four rows down reach cards.icons; Enter moves unicode to nerd.
+    for (const _ of [0, 1, 2, 3]) menu.press("\x1b[B");
+    menu.press("\r");
+    menu.press("\x1b");
+    await done;
+
+    expect(written(loaded?.agentDir ?? "").cards).toEqual({
+      enabled: true,
+      icons: "nerd",
+      exclude: [],
+    });
+    const lines = plainCard(drawCard(cards.card("bash"), settled({ command: "ls" }, "a.ts")));
+    expect(lines).toContain("\uf00c");
   });
 
   it("shows no menu in a mode that has none", async () => {
