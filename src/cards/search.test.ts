@@ -165,6 +165,13 @@ describe("ls card", () => {
     expect(rows).toEqual([" ✔ Ls: src 3 entries", " ├─ a.ts", " ├─ lib/", " └─ notes.txt"]);
   });
 
+  it("is one header line while it runs", () => {
+    const rows = plain(draw(ls, running({ path: "/project/src" }), 80)).split("\n");
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatch(/^ [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Ls: src$/);
+  });
+
   it("lists the working directory when the call names none", () => {
     expect(plain(draw(ls, settled({}, "a.ts"), 80)).split("\n")[0]).toBe(" ✔ Ls: . 1 entry");
   });

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { draw, loadCards, newRow, plain, preparePiTheme, settled } from "./test-support.ts";
+import {
+  draw,
+  loadCards,
+  newRow,
+  plain,
+  preparePiTheme,
+  running,
+  settled,
+} from "./test-support.ts";
 
 const edit = loadCards().card("edit");
 
@@ -27,6 +35,20 @@ describe("edit card", () => {
     expect(drawn).toContain("-const limit = 2000;");
     expect(drawn).toContain("+const limit = 4000;");
     expect(drawn.split("\n").at(-1)).toContain("preview");
+  });
+
+  it("keeps previewing the replacements while the call runs", () => {
+    const row = running(
+      {
+        path: "src/read.ts",
+        edits: [{ oldText: "const limit = 2000;", newText: "const limit = 4000;" }],
+      },
+      "replacing",
+    );
+    const rows = plain(draw(edit, row, 80)).split("\n");
+
+    expect(rows[0]).toMatch(/^ ╭─── [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Edit: src\/read\.ts ─+╮$/);
+    expect(rows.join("\n")).toContain("+const limit = 4000;");
   });
 
   it("draws pi's diff with the added and removed counts in the header", () => {

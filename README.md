@@ -40,11 +40,18 @@ the bottom border.
 - While a `bash` call runs, the border is the accent color, a spinner turns and a timer counts.
 - Once it settles, the last 10 output rows stay, and the bottom border holds the wall time, the timeout and the exit
   code. A failed command draws a red border, an aborted one a yellow border.
+- `read` is one line naming the range while it runs, then the lines numbered from the offset, with pi's
+  continuation notice in the bottom border.
+- `edit` previews the diff from the arguments while they stream, then draws pi's diff with `+added/-removed` in the
+  header.
+- `write` shows the file, its line count and the start of its content, highlighted by the file's language.
+- `grep`, `find` and `ls` draw one header line with the counts and the results as a tree; grep groups its matches
+  under the file names.
 - `ctrl+o` (or a click in fullscreen mode) expands the card to the full output.
 - A tool that canvas has no card for keeps the drawing pi or another extension gives it.
 
-Cards take their colors from the pi theme and their padding from the `outputPad` setting. `read`, `edit`, `write`,
-`grep`, `find`, `ls`, codemode and the generic card are the next tickets.
+Cards take their colors from the pi theme and their padding from the `outputPad` setting. Codemode and the generic
+card are the next tickets.
 
 ## Load it
 
