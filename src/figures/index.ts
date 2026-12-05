@@ -6,8 +6,9 @@
  * binds the drawing hook; `/reload` clears the old binding on shutdown, so no reply ever draws two pictures.
  */
 import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+import { runCanvasCommand } from "../canvas-command.ts";
 import { DARK_PALETTE, type ChartPalette, chartPalette } from "../chart/palette.ts";
-import { type Settings, readSettings, settingsPath } from "../settings.ts";
+import { type Settings, readSettings, settingsPath, writeSettings } from "../settings.ts";
 import { type FigureInternals, checkInternals, piInternals } from "./internals.ts";
 import { bindFigures, installFiguresPatch, watchFiguresExpanded } from "./patch.ts";
 import { makeHook } from "./plan.ts";
@@ -17,6 +18,9 @@ export interface FiguresOptions {
   readonly internals?: Partial<FigureInternals>;
 }
 
+/** The settings files already warned about, so a second load of the same file stays quiet. */
+const warned = new Set<string>();
+
 export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) => void {
   return (pi) => {
     // The settings are read once at load and kept current by "/canvas", so a change applies to the next reply; a hand
@@ -24,9 +28,20 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
     const loaded = readSettings();
     const path = settingsPath();
     let settings: Settings = loaded.settings;
-    // One warning for a bad file, however many sessions this process starts.
-    let warned = false;
     const internals: FigureInternals = { ...piInternals(), ...options.internals };
+    // The menu exists whether or not figures draw: it also owns the settings the Internals check left alone.
+    pi.registerCommand("canvas", {
+      description: "Canvas settings",
+      handler: async (_args, ctx) =>
+        runCanvasCommand(ctx, {
+          current: () => settings,
+          update: (next) => {
+            const error = writeSettings(next);
+            if (error === undefined) settings = next;
+            return error;
+          },
+        }),
+    });
     const report = checkInternals(internals);
     if (!report.ok || !installFiguresPatch(internals)) {
       const changed =
@@ -54,8 +69,8 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
       ),
     );
     pi.on("session_start", (_event, ctx) => {
-      if (loaded.invalid && !warned) {
-        warned = true;
+      if (loaded.invalid && !warned.has(path)) {
+        warned.add(path);
         ctx.ui.notify(
           `canvas: ${path} has an invalid value, so canvas uses the defaults`,
           "warning",
