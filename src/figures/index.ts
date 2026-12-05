@@ -7,7 +7,7 @@
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { type FigureInternals, checkInternals, piInternals } from "./internals.ts";
-import { bindFigures, installFiguresPatch } from "./patch.ts";
+import { bindFigures, installFiguresPatch, watchFiguresExpanded } from "./patch.ts";
 import { makeHook } from "./plan.ts";
 
 export interface FiguresOptions {
@@ -30,7 +30,15 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
       return;
     }
     const dispose = bindFigures(makeHook(internals));
+    // pi's expand key toggles its tool output state; the drawing reads it, so no key is canvas's own.
+    let stopWatching: (() => void) | undefined;
+    pi.on("session_start", (_event, ctx) => {
+      stopWatching?.();
+      stopWatching = watchFiguresExpanded(() => ctx.ui.getToolsExpanded());
+    });
     pi.on("session_shutdown", () => {
+      stopWatching?.();
+      stopWatching = undefined;
       dispose();
     });
   };

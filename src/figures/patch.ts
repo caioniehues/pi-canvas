@@ -7,13 +7,19 @@
  * content as it always does, and then puts a Figure component after the run that carried each fence. Every Markdown
  * component is pi's own, with pi's transformers, so pi-fluid and pi's Mermaid drawing still see them.
  */
-import type { Component } from "@earendil-works/pi-tui";
+import type { Component, MarkdownTheme } from "@earendil-works/pi-tui";
 import type { FigureInternals } from "./internals.ts";
 
 /** What the hook says one assistant text block is drawn as. */
 export type Segment =
   | { readonly kind: "markdown"; readonly text: string }
-  | { readonly kind: "figure"; readonly key: string; readonly create: () => Component };
+  | {
+      readonly kind: "figure";
+      readonly key: string;
+      /** The source drawn below the picture when the reply is expanded, as Markdown. */
+      readonly source: string;
+      readonly create: () => Component;
+    };
 
 /** The drawing bound by one extension load. */
 export interface FiguresHook {
@@ -25,33 +31,67 @@ const SLOT = Symbol.for("pi-canvas.figures");
 interface Slot {
   hook?: FiguresHook | undefined;
   patch?: UpdateContent | undefined;
+  /** pi's tool output expansion, as the last `setExpanded` call or the session reported it. */
+  expanded: boolean;
+  /** pi's live expansion state while a session is bound. */
+  readExpanded?: (() => boolean) | undefined;
 }
 
 /** The hook slot: one per process, shared by every copy of this module. */
 function slot(): Slot {
   const holder = globalThis as unknown as Record<symbol, Slot | undefined>;
-  holder[SLOT] ??= {};
+  holder[SLOT] ??= { expanded: false };
   return holder[SLOT];
 }
 
 /** Binds this load's hook. The returned disposal clears the slot only while this load still owns it. */
 export function bindFigures(hook: FiguresHook): () => void {
-  slot().hook = hook;
+  const state = slot();
+  state.hook = hook;
+  // pi's expansion belongs to its session: a fresh load learns it at session_start or from the first toggle.
+  state.expanded = false;
   return () => {
     if (slot().hook === hook) slot().hook = undefined;
   };
 }
 
+/**
+ * Lets the drawing read pi's expansion state from the session. `setExpanded` already reports every toggle, but a reply
+ * that starts after the toggle is expanded only if canvas asks pi. The returned disposal clears the reader.
+ */
+export function watchFiguresExpanded(read: () => boolean): () => void {
+  slot().readExpanded = read;
+  return () => {
+    if (slot().readExpanded === read) slot().readExpanded = undefined;
+  };
+}
+
+/** Whether pi has the tool output expanded right now. */
+function expandedNow(): boolean {
+  const state = slot();
+  if (state.readExpanded === undefined) return state.expanded;
+  try {
+    return state.readExpanded();
+  } catch {
+    return state.expanded;
+  }
+}
+
 interface AssistantInstance {
   contentContainer?: { children?: Component[] };
   lastMessage?: unknown;
+  markdownTheme?: MarkdownTheme;
+  outputPad?: number;
+  updateContent?: UpdateContent;
 }
 
 type UpdateContent = (this: AssistantInstance, message: unknown, isStreaming?: boolean) => unknown;
+type SetExpanded = (this: AssistantInstance, expanded: boolean) => void;
 
 interface PlannedFigure {
   readonly after: number;
   readonly key: string;
+  readonly source: string;
   readonly create: () => Component;
 }
 
@@ -60,8 +100,16 @@ interface Plan {
   readonly figures: readonly PlannedFigure[];
 }
 
+/** The figure components one message keeps across redraws, so a toggle reuses the picture it drew. */
+interface FigureSlot {
+  readonly key: string;
+  readonly sourceText: string;
+  readonly component: Component;
+  source?: Component | undefined;
+}
+
 /** The figures already created for one assistant message, so a redraw keeps the same components. */
-const figureSlots = new WeakMap<object, { key: string; component: Component }[]>();
+const figureSlots = new WeakMap<object, FigureSlot[]>();
 
 /**
  * Cuts the reply's text blocks down to their Markdown runs. Each Figure records the run it follows, counted across the
@@ -81,7 +129,12 @@ function plan(message: unknown, hook: FiguresHook): Plan | undefined {
     }
     for (const segment of hook.segments(text.text)) {
       if (segment.kind === "figure") {
-        figures.push({ after: runs, key: segment.key, create: segment.create });
+        figures.push({
+          after: runs,
+          key: segment.key,
+          source: segment.source,
+          create: segment.create,
+        });
         continue;
       }
       // pi skips a text block that renders nothing, so an empty run produces no child to place a Figure after.
@@ -95,26 +148,43 @@ function plan(message: unknown, hook: FiguresHook): Plan | undefined {
   return { message: { ...(message as object), content: blocks }, figures };
 }
 
-/** Puts each Figure after the Markdown child that carried its fence. */
+/** The code below an expanded Figure: pi's Markdown, so the source reads and copies as pi draws code. */
+function sourceBlock(
+  instance: AssistantInstance,
+  figure: PlannedFigure,
+  kept: FigureSlot,
+  internals: FigureInternals,
+): Component | undefined {
+  const theme = instance.markdownTheme;
+  if (theme === undefined) return undefined;
+  kept.source ??= new internals.Markdown(figure.source, instance.outputPad ?? 1, 0, theme);
+  return kept.source;
+}
+
+/** Puts each Figure, and its source when the reply is expanded, after the Markdown child that carried it. */
 function draw(
   instance: AssistantInstance,
   planned: readonly PlannedFigure[],
   internals: FigureInternals,
+  expanded: boolean,
 ): void {
   const container = instance.contentContainer;
   const children = container?.children;
   if (container === undefined || !Array.isArray(children)) return;
   const previous = figureSlots.get(instance as object) ?? [];
-  const slots: { key: string; component: Component }[] = [];
+  const slots: FigureSlot[] = [];
   const after = new Map<number, Component[]>();
   planned.forEach((figure, index) => {
     const reused = previous[index];
-    const kept =
-      reused !== undefined && reused.key === figure.key
+    const kept: FigureSlot =
+      reused !== undefined && reused.key === figure.key && reused.sourceText === figure.source
         ? reused
-        : { key: figure.key, component: figure.create() };
+        : { key: figure.key, sourceText: figure.source, component: figure.create() };
     slots.push(kept);
-    after.set(figure.after, [...(after.get(figure.after) ?? []), kept.component]);
+    const drawn = [kept.component];
+    const source = expanded ? sourceBlock(instance, figure, kept, internals) : undefined;
+    if (source !== undefined) drawn.push(source);
+    after.set(figure.after, [...(after.get(figure.after) ?? []), ...drawn]);
   });
   figureSlots.set(instance as object, slots);
 
@@ -145,12 +215,13 @@ function draw(
 }
 
 /**
- * Wraps pi's `updateContent` once per process. Returns false when pi has no such method, which the Internals check
- * has already reported.
+ * Wraps pi's `updateContent` and adds the `setExpanded` method pi's own toggle calls on every chat child, once per
+ * process. Returns false when pi has no such method, which the Internals check has already reported.
  */
 export function installFiguresPatch(internals: FigureInternals): boolean {
   const prototype = internals.AssistantMessageComponent.prototype as unknown as {
     updateContent?: UpdateContent;
+    setExpanded?: SetExpanded;
   };
   const original = prototype.updateContent;
   if (typeof original !== "function") return false;
@@ -163,10 +234,18 @@ export function installFiguresPatch(internals: FigureInternals): boolean {
     const result = original.call(this, planned.message, isStreaming);
     // pi hands the message back on invalidate and on a width change, so it must keep the whole reply.
     this.lastMessage = message;
-    draw(this, planned.figures, internals);
+    draw(this, planned.figures, internals, expandedNow());
     return result;
   };
   prototype.updateContent = patched;
   state.patch = patched;
+
+  const piSetExpanded = prototype.setExpanded;
+  prototype.setExpanded = function (this: AssistantInstance, expanded) {
+    slot().expanded = expanded;
+    piSetExpanded?.call(this, expanded);
+    const message = this.lastMessage;
+    if (message !== undefined) this.updateContent?.(message);
+  };
   return true;
 }
