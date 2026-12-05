@@ -27,27 +27,33 @@ A closed `svg` fence in an assistant reply becomes a picture:
 - Ctrl+O, pi's own expand key, shows the source below each Figure and hides it again. The source is drawn as pi draws
   code, so it can be read and copied.
 
-A Markdown image whose target is a file on this machine is drawn as a picture too:
-
-```md
-![the plot](plots/trend.png)
-```
-
-- Absolute paths and paths relative to the session's working directory both work.
-- PNG, JPEG, GIF (first frame) and WebP up to 10 MB. A larger file, a missing file and a file that is not an image keep
-  the Markdown pi would draw and add one line that says why.
 - A remote image is never fetched: an `http(s)` one stays a link.
 - A terminal without pictures shows a one-line label with the file's name, size and dimensions.
 
-Chart fences, table charts and cards are the next tickets.
+Chart fences and table charts are the next tickets.
+
+## Cards
+
+Each tool call is drawn as a card for oh-my-pi: the call in the top border, the result in the body, and its facts in
+the bottom border.
+
+- While a `bash` call runs, the border is the accent color, a spinner turns and a timer counts.
+- Once it settles, the last 10 output rows stay, and the bottom border holds the wall time, the timeout and the exit
+  code. A failed command draws a red border, an aborted one a yellow border.
+- `ctrl+o` (or a click in fullscreen mode) expands the card to the full output.
+- A tool that canvas has no card for keeps the drawing pi or another extension gives it.
+
+Cards take their colors from the pi theme and their padding from the `outputPad` setting. `read`, `edit`, `write`,
+`grep`, `find`, `ls`, codemode and the generic card are the next tickets.
 
 ## Load it
 
 ```sh
-pi -e ./figures.ts
+pi -e ./figures.ts -e ./cards.ts
 ```
 
-Or add the checkout to `packages` in `~/.pi/agent/settings.json`.
+Or add the checkout to `packages` in `~/.pi/agent/settings.json`. Both extensions live in this one package and can be
+loaded on their own.
 
 ## Known limit
 
