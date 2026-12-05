@@ -55,6 +55,26 @@ describe("an SVG fence in an assistant reply", () => {
     expect(drawn).toContain("<rect");
   });
 
+  it("draws a tilde fence and an upper-case language the same way", () => {
+    kitty();
+    install();
+    expect(pictureLines(renderReply(reply(`~~~SVG\n${DIAGRAM}\n~~~`), 80))).toHaveLength(1);
+    expect(
+      pictureLines(renderReply(reply(`\u0060\u0060\u0060svg\n${DIAGRAM}\n\u0060\u0060\u0060`), 80)),
+    ).toHaveLength(1);
+  });
+
+  it("keeps a fence with another language as code", () => {
+    kitty();
+    install();
+    const lines = renderReply(
+      reply(`\u0060\u0060\u0060js\nconst a = '<svg/>';\n\u0060\u0060\u0060`),
+      80,
+    );
+    expect(pictureLines(lines)).toHaveLength(0);
+    expect(plain(lines).join("\n")).toContain("const a");
+  });
+
   it("keeps an unfinished fence as code while the reply streams", () => {
     kitty();
     install();

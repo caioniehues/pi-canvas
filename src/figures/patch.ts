@@ -136,7 +136,8 @@ function draw(
     if (child === undefined) continue;
     out.push(child);
     if (child instanceof internals.Markdown) {
-      out.push(...(after.get(runs) ?? []));
+      // A blank line above the picture, as pi puts between its own visible blocks.
+      for (const component of after.get(runs) ?? []) out.push(new internals.Spacer(1), component);
       runs += 1;
     }
   }
