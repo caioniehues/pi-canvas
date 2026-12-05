@@ -1,35 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  draw,
-  fgOf,
-  loadCards,
-  newRow,
-  plain,
-  preparePiTheme,
-  type Row,
-  text,
-} from "./test-support.ts";
+import { draw, fgOf, loadCards, preparePiTheme, plain, running, settled } from "./test-support.ts";
 import { highlightCode } from "@earendil-works/pi-coding-agent";
 
 const read = loadCards().card("read");
 
 preparePiTheme();
-
-function running(args: unknown): Row {
-  const row = newRow(args);
-  row.argsComplete = true;
-  row.executionStarted = true;
-  return row;
-}
-
-function settled(args: unknown, output: string, isError = false): Row {
-  const row = running(args);
-  row.isPartial = false;
-  row.isError = isError;
-  row.durationMs = 20;
-  row.result = { content: [text(output)] };
-  return row;
-}
 
 describe("read card", () => {
   it("is one line naming the range while it runs", () => {
@@ -98,11 +73,9 @@ describe("read card", () => {
   it("draws a failed read in red", () => {
     const lines = draw(
       read,
-      settled(
-        { path: "missing.txt" },
-        "ENOENT: no such file or directory, open 'missing.txt'",
-        true,
-      ),
+      settled({ path: "missing.txt" }, "ENOENT: no such file or directory, open 'missing.txt'", {
+        isError: true,
+      }),
       80,
     );
     const rows = plain(lines).split("\n");

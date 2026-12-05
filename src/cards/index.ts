@@ -6,11 +6,13 @@
 import type { ToolRendererResolver, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import { type CardBuilder, createCardRenderers } from "./card.ts";
 import { bashCard } from "./tools/bash.ts";
+import { editCard } from "./tools/edit.ts";
 import { readCard } from "./tools/read.ts";
 
 const CARDS: Record<string, CardBuilder> = {
   bash: bashCard,
   read: readCard,
+  edit: editCard,
 };
 
 /** Builds the renderer canvas registers with `pi.registerToolRenderer`. */

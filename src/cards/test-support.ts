@@ -122,6 +122,34 @@ export function newRow(args: unknown): Row {
   };
 }
 
+/** A row whose call is running, with the result so far when the tool has streamed one. */
+export function running(args: unknown, partial?: string): Row {
+  const row = newRow(args);
+  row.argsComplete = true;
+  row.executionStarted = true;
+  if (partial !== undefined) row.result = { content: [text(partial)] };
+  return row;
+}
+
+/** What a settled row reports besides its output. */
+export interface SettledOptions {
+  isError?: boolean;
+  details?: unknown;
+  durationMs?: number;
+  expanded?: boolean;
+}
+
+/** A row whose call has settled with the given text result. */
+export function settled(args: unknown, output: string, options: SettledOptions = {}): Row {
+  const row = running(args, output);
+  row.isPartial = false;
+  row.isError = options.isError ?? false;
+  row.durationMs = options.durationMs;
+  row.expanded = options.expanded ?? false;
+  row.result = { content: [text(output)], details: options.details };
+  return row;
+}
+
 type Context = Parameters<NonNullable<ToolRenderers["renderCall"]>>[2];
 
 function context(row: Row, lastComponent: Component | undefined): Context {
