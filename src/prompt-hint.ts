@@ -23,21 +23,21 @@ const HINT_END = `
 Prefer these to ASCII art.`;
 
 /** The hint for the figures settings in force: a setting that is off promises nothing the reply would not draw. */
-export function promptHint(figures: FiguresSettings): string {
+function promptHint(figures: FiguresSettings): string {
   return `${HINT_START}${figures.tableCharts ? TABLE_CHARTS : ""}${HINT_END}`;
 }
 
 /** The section pi tags the hint with, so turning figures off removes exactly this text. */
-export const HINT_SECTION = "canvas_figures";
+const HINT_SECTION = "canvas_figures";
 
 /**
  * What a codemode script should say about itself, in about 45 tokens. The comment is the only thing a **Codemode
  * card** can use as a title, so the model writes it in the language of the user's request.
  */
-export const CODEMODE_TITLE_HINT = `Start every codemode script with a one-line \`// <what this script does>\` comment in the language the user writes in. The user sees it as the script's title. A \`// @options:\` line, when used, stays first and the comment follows it.`;
+const CODEMODE_TITLE_HINT = `Start every codemode script with a one-line \`// <what this script does>\` comment in the language the user writes in. The user sees it as the script's title. A \`// @options:\` line, when used, stays first and the comment follows it.`;
 
 /** The section pi tags the codemode title request with. */
-export const CODEMODE_TITLES_SECTION = "codemode_titles";
+const CODEMODE_TITLES_SECTION = "codemode_titles";
 
 /**
  * Registers the `before_agent_start` handler for the codemode title request. Cards draw only in an interactive run,

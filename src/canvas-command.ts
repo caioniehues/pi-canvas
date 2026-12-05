@@ -104,10 +104,7 @@ export function registerCanvasCommand(pi: ExtensionAPI, store: SettingsStore): v
 }
 
 /** Runs `/canvas`; what a change draws next needs no restart, because the drawing reads the store each time. */
-export async function runCanvasCommand(
-  ctx: ExtensionCommandContext,
-  store: SettingsStore,
-): Promise<void> {
+async function runCanvasCommand(ctx: ExtensionCommandContext, store: SettingsStore): Promise<void> {
   // The menu is terminal-only: a print, JSON or RPC run has nowhere to show it.
   if (ctx.mode !== "tui") return;
   await ctx.ui.custom<void>(
