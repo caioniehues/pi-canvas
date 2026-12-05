@@ -93,9 +93,10 @@ export function createCodemode(pi: ExtensionAPI, cardsOn: () => boolean): CardBu
       if (change !== undefined) changes.record(event.parentToolCallId, event.toolCallId, change);
       return;
     }
-    // The script itself finished: its record carries the rows, and its change entry keeps the diffs a resumed row draws.
+    // The script itself finished. pi's live result for it carries no nestedCalls record, so its card keeps drawing the
+    // live rows; its change entry keeps the diffs a resumed row draws.
     if (event.toolName !== CODEMODE_TOOL_NAME && event.toolName !== CODE_TOOL_NAME) return;
-    live.drop(event.toolCallId);
+    live.endScript(event.toolCallId);
     const entry = changes.entry(event.toolCallId);
     if (entry !== undefined) pi.appendEntry(CHANGES_ENTRY, entry);
   });

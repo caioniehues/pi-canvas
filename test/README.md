@@ -56,15 +56,15 @@ and other extensions are untouched.
 
 ## Files
 
-| file                 | checks                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| `t_svg_picture.py`   | a reply with an SVG fence sends a Kitty picture; a reply without one sends none              |
-| `t_figures.py`       | a Chart fence, a table of numbers and a local image each send a Kitty picture                |
-| `t_card.py`          | a scripted bash call draws a framed Card with its output and its `Wall` fact                 |
-| `t_codemode_live.py` | a running codemode script's Card shows the line it printed before a slow nested call         |
-| `t_picture_off.py`   | with `terminal.showImages` off, the same reply sends no picture and shows the fence code     |
-| `t_settings.py`      | `canvas.json` read at load: figures off, a bad file's one warning, and `/canvas` changing it |
-| `t_reveal_order.py`  | with real pi-fluid pacing, the picture's Kitty bytes come after the text above it on screen  |
+| file                 | checks                                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `t_svg_picture.py`   | a reply with an SVG fence sends a Kitty picture; a reply without one sends none                                                  |
+| `t_figures.py`       | a Chart fence, a table of numbers and a local image each send a Kitty picture                                                    |
+| `t_card.py`          | a scripted bash call draws a framed Card with its output and its `Wall` fact                                                     |
+| `t_codemode_live.py` | a running codemode script's Card shows the line it printed before a slow nested call, and the finished Card keeps the nested row |
+| `t_picture_off.py`   | with `terminal.showImages` off, the same reply sends no picture and shows the fence code                                         |
+| `t_settings.py`      | `canvas.json` read at load: figures off, a bad file's one warning, and `/canvas` changing it                                     |
+| `t_reveal_order.py`  | with real pi-fluid pacing, the picture's Kitty bytes come after the text above it on screen                                      |
 
 `t_reveal_order.py` proves canvas holds a Figure. The pacing itself is pi-fluid's own check (`t_pacing.py` there): with
 `/smooth off` the reply draws as it arrives and this check passes without testing anything, which is why it pins

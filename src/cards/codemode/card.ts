@@ -76,7 +76,10 @@ interface Action {
   startedAt: number | undefined;
 }
 
-/** The nested-call record a finished call's tool result message carries, if any. */
+/**
+ * The nested-call record a finished call's tool result message carries, if any. Only a chat built from session
+ * history passes that message; a live run's result has no record, and its card draws the live rows.
+ */
 function recordOf(input: CardInput): NestedCalls | undefined {
   const record = input.result?.nestedCalls as NestedCalls | undefined;
   return record !== undefined && Array.isArray(record.calls) ? record : undefined;

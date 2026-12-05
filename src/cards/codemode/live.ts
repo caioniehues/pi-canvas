@@ -1,5 +1,5 @@
-// Nested calls a codemode script started in this session, with the output they streamed so far, and the output the
-// script itself printed while it runs.
+// Nested calls the codemode scripts of this session started, with the output they streamed, and the output a running
+// script itself printed.
 
 /** One nested call as pi's `tool_execution_*` events report it. */
 export interface LiveCall {
@@ -102,9 +102,11 @@ export class LiveCalls {
     return [...(this.parents.get(parentId)?.values() ?? [])];
   }
 
-  /** Forget one finished script, so its rows come from the call's record from now on. */
-  drop(parentId: string): void {
-    this.parents.delete(parentId);
+  /**
+   * Forget what a script printed once it ends: its card draws the output from the result from now on. Its calls stay,
+   * because pi's result for a live run carries no record of them.
+   */
+  endScript(parentId: string): void {
     this.scripts.delete(parentId);
   }
 

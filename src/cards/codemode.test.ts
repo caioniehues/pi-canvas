@@ -86,6 +86,27 @@ function finished(
   return row;
 }
 
+/** A load whose script `call-1` ran one nested `make lint` call and then ended, as a live session reports it. */
+async function finishedLiveRun() {
+  const loaded = load();
+  const nested = { toolCallId: "call-1/1", toolName: "bash", parentToolCallId: "call-1" };
+  await loaded.emit("tool_execution_start", { ...nested, args: { command: "make lint" } });
+  await loaded.emit("tool_execution_end", {
+    ...nested,
+    result: { content: [text("ok")] },
+    isError: false,
+    durationMs: 176,
+  });
+  await loaded.emit("tool_execution_end", {
+    toolCallId: "call-1",
+    toolName: "codemode",
+    result: { content: [text("done")] },
+    isError: false,
+    durationMs: 300,
+  });
+  return loaded;
+}
+
 /** The body rows of a drawn card, which start with the frame's left border. */
 function bodyRows(lines: readonly string[]): string[] {
   return plain(lines)
@@ -225,6 +246,24 @@ describe("codemode card", () => {
 
     expect(drawnLive).toEqual(["$ make lint", "read src/a.ts:1-5"]);
     expect(drawnFinal).toEqual(drawnLive);
+  });
+
+  it("keeps a live script's rows once it ends, when pi's result carries no nestedCalls record", async () => {
+    const { codemode } = await finishedLiveRun();
+    // A live run ends with the result of tool_execution_end; only a rebuilt chat passes the record.
+    const drawn = plain(draw(codemode, finished("// Lint the project", ""), 80));
+
+    expect(drawn).toMatch(/\u2714 \$ make lint/);
+    expect(drawn).toContain("176ms");
+  });
+
+  it("forgets a finished live script's rows when a new session starts", async () => {
+    const { codemode, start } = await finishedLiveRun();
+    await start();
+
+    expect(plain(draw(codemode, finished("// Lint the project", ""), 80))).not.toContain(
+      "$ make lint",
+    );
   });
 
   it("folds two consecutive edits to one file into one row with their combined diff", async () => {
