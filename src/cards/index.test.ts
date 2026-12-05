@@ -24,7 +24,21 @@ describe("the tool renderer canvas registers", () => {
     );
   });
 
-  it("leaves a tool that nothing draws to pi", () => {
-    expect(renderer("plain_tool", () => undefined)).toBeUndefined();
+  it("claims an MCP tool even though pi's MCP support draws it as one plain line", () => {
+    const piMcp: ToolRenderers = { renderCall: () => new Text("pi's MCP line", 0, 0) };
+    const resolved = renderer("mcp__perplexity__search", () => piMcp);
+    expect(resolved).not.toBe(piMcp);
+    if (resolved === undefined) throw new Error("the MCP tool resolved to no card");
+    expect(plain(draw(resolved, newRow({ query: "x" }))).split("\n")[0]).toContain(
+      "perplexity › search",
+    );
+  });
+
+  it("draws a tool that nothing else draws as a Generic card", () => {
+    const resolved = renderer("plain_tool", () => undefined);
+    if (resolved === undefined) throw new Error("nothing drew the tool");
+    expect(plain(draw(resolved, newRow({ a: 1 }))).split("\n")[0]).toMatch(
+      /^ ╭─── ◌ plain_tool · a=1 ─+╮$/,
+    );
   });
 });

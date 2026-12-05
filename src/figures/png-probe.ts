@@ -78,6 +78,21 @@ export function pixelAt(
   return [pixels[at] ?? 0, pixels[at + 1] ?? 0, pixels[at + 2] ?? 0, pixels[at + 3] ?? 0];
 }
 
+/** Whether the picture holds an opaque pixel close to `hex`, within `tolerance` per channel. */
+export function hasColor(base64: string, hex: string, tolerance = 8): boolean {
+  const channels = (hex.slice(1).match(/../gu) ?? []).map((part) => Number.parseInt(part, 16));
+  const [red = 0, green = 0, blue = 0] = channels;
+  const { pixels } = decode(base64);
+  for (let index = 0; index < pixels.length; index += 4) {
+    if ((pixels[index + 3] ?? 0) < 200) continue;
+    if (Math.abs((pixels[index] ?? 0) - red) > tolerance) continue;
+    if (Math.abs((pixels[index + 1] ?? 0) - green) > tolerance) continue;
+    if (Math.abs((pixels[index + 2] ?? 0) - blue) > tolerance) continue;
+    return true;
+  }
+  return false;
+}
+
 /** How many pixels of the picture are not fully transparent. */
 export function countOpaquePixels(base64: string): number {
   const { pixels } = decode(base64);
