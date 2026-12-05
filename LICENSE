@@ -1,6 +1,20 @@
 MIT License
 
-Copyright (c) 2026 canvas contributors
+Copyright (c) 2026 Caio Niehues
+
+The card layer is a port of pi-fast-tui (https://github.com/quantforge-br/pi-fast-tui), and parts are adapted from
+oh-my-pi (https://github.com/can1357/oh-my-pi). Both are MIT licensed, and their notices apply to those portions:
+
+  Copyright (c) 2026 Diogo Soares Rodrigues
+  Copyright (c) 2026 pi-open-tui contributors
+  Copyright (c) 2025 Mario Zechner
+  Copyright (c) 2025-2026 Can Bölük
+  Copyright (c) 2026 Stencil Labs, Inc.
+
+The chart drawing in `src/chart/svg.ts` follows oh-my-pi's table chart, and the Unicode chart drawing in
+`src/chart/unicode.ts` is adapted from pi-unicode-charts. Their notices apply to those portions:
+
+  Copyright (c) 2026 Howaboua
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,13 +33,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-## Portions
-
-The Unicode chart drawing in `src/chart/unicode.ts` is adapted from
-`@howaboua/pi-unicode-charts` 0.1.6, MIT License, Copyright (c) 2026 Howaboua.
-
-The chart drawing in `src/chart/svg.ts` follows the style of oh-my-pi's table
-chart (`packages/coding-agent/src/auto-graph/chart-svg.ts`), MIT License,
-Copyright (c) 2025 Mario Zechner / Copyright (c) 2025-2026 Can Bölük /
-Copyright (c) 2026 Stencil Labs, Inc.

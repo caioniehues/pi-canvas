@@ -16,12 +16,17 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 canvas is plain TypeScript, not Effect (ADR 0002). The per-frame code stays synchronous, and the prototype patch is installed once per process and dispatches through a hook slot (ADR 0001).
 
+cards registers one tool renderer. It draws the tools canvas has a card for and returns `next()` for every other tool, so a tool that pi or another extension draws keeps that drawing.
+
 Before you touch a pi internal (a patch target, the image API, tool-call events), read `docs/pi-internals.md`, and update it when you find a line has moved.
 
 ## Toolchain
 
 - `bun install` runs `prepare`, which installs the pre-commit hook that runs `bun run check`.
 - `bun run check` runs tsgo (`tsc`), oxlint with warnings failing, the oxfmt check and the unit tests.
+- `bun run e2e` runs `test/run.sh`: real pi with canvas loaded, the scripted mock model, tmux for what a user reads and
+  a pty for the Kitty bytes a terminal consumes. It needs `tmux` and `python3`; `check` does not run it.
 - Unit tests sit next to their modules as `*.test.ts` and drive canvas through the seams the spec names, never through
   private helpers. `src/test-support.ts` holds the seam A harness: a real pi `AssistantMessageComponent` with the
-  capability forced.
+  capability forced. `src/cards/test-support.ts` holds the seam B harness: the renderer `registerToolRenderer` resolves,
+  driven with a row's arguments, result and lifecycle flags.

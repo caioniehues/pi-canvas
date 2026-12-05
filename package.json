@@ -16,6 +16,7 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "test": "vitest run",
+    "e2e": "test/run.sh",
     "check": "bun run typecheck && bun run lint && bun run fmt:check && bun run test"
   },
   "dependencies": {
@@ -44,7 +45,8 @@
   },
   "pi": {
     "extensions": [
-      "./figures.ts"
+      "./figures.ts",
+      "./cards.ts"
     ]
   }
 }

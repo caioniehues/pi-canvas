@@ -32,11 +32,21 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
     }
     // A Local image resolves against the session's working directory, which pi hands over at session start.
     let cwd = process.cwd();
+    // pi's `terminal.showImages` (default true) is read there too: pi has no settings while extensions load.
+    let images = true;
     // pi's expand key toggles its tool output state; the drawing reads it, so no key is canvas's own.
     let stopWatching: (() => void) | undefined;
-    const dispose = bindFigures(makeHook(internals, () => cwd, currentPalette(pi)));
+    const dispose = bindFigures(
+      makeHook(
+        internals,
+        () => cwd,
+        () => images,
+        currentPalette(pi),
+      ),
+    );
     pi.on("session_start", (_event, ctx) => {
       cwd = ctx.cwd;
+      images = pi.getSettings().terminal?.showImages ?? true;
       stopWatching?.();
       stopWatching = watchFiguresExpanded(() => ctx.ui.getToolsExpanded());
     });

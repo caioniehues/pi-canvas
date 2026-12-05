@@ -23,11 +23,13 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 
 ## Pictures in the terminal
 
-- `terminal-image.js:60`: `TERM_PROGRAM=rex` is detected as `images: "kitty"`.
+- `terminal-image.js:60`: `TERM_PROGRAM=rex` is detected as `images: "kitty"`. Lines 46–47: under `TMUX` (or `TERM=tmux…`) pi always returns `images: null`, so an end-to-end check that needs pictures forces the capability with `PI_IMAGE_PROTOCOL=kitty` (read at line 115).
 - `terminal-image.js`: `getCapabilities` (129), `setCapabilities` (156; tests force a capability with it), `getCellDimensions` (10), `allocateImageId` (210), `encodeKitty` (215), `calculateImageRows` (456), `getImageDimensions` (570), `renderImage` (585). These are exported from the pi-tui root (`index.js:46`), with `Image` (`index.js:12`). `isImageLine` (161) is **not** exported; a picture line is one that contains `\x1b_G` or `\x1b]1337;File=`.
 - `terminal-image.js:570`: `getImageDimensions(base64, mimeType)` reads a PNG, JPEG, GIF or WebP header. Figures use it to accept a file as an image and to size the picture, and the Internals check requires it (`src/figures/internals.ts`).
 - `components/image.js:52`: `Image.render(width)` returns the Kitty sequence on the first line and `rows - 1` empty lines, so the TUI reserves the picture's height. It caps width at `maxWidthCells` (default 60, and at `width - 2`); pass a larger value for **Figures**. A Figure passes `maxWidthCells: 100` and `maxHeightCells: 30` (line 59) and lets pi fit the aspect ratio. `Image` draws its text fallback only when `renderImage` returns nothing, which a PNG never does when the capability has images.
 - `components/markdown.js:334`: `Markdown` passes image lines through unwrapped and splits them on newlines.
+- `core/settings-manager.js:932`: `getTerminalCapabilityOverrides()` turns `terminal.images: false` into `images: null`; that is pi's own switch for pictures, and canvas only sees it through the capability. Lines 941–943: `terminal.showImages` (default `true`) is a separate opt-out that pi applies to tool output, so canvas reads it itself and keeps the fence code when it is false.
+- `pi.getSettings()` throws during extension loading (`core/extensions/loader.js:132`, "Extension runtime not initialized"), so canvas reads `terminal.showImages` in its `session_start` handler.
 - `components/image.js:9-33`: `setImageTranscoder` registers the converter Kitty needs, and the cache it clears. pi's interactive mode registers a photon one at startup (`modes/interactive/interactive-mode.js:1715` → `utils/image-convert.js:69`), so pi-tui's `Image` draws a JPEG, GIF or WebP on a Kitty terminal; without it, a non-PNG image draws pi's text fallback. Figures hand `Image` the file's own bytes and mime type, so they get whichever conversion pi has registered.
 - `Markdown` draws a Markdown image (`![alt](target)`) as its alt text alone, so a remote image that must stay a link is rewritten as a Markdown link before pi sees it.
 
@@ -43,10 +45,15 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 
 ## Tool calls (what cards draw)
 
-- `docs/extensions.md` → `pi.registerToolRenderer(resolver)`: one resolver per extension; `next()` returns what later resolvers or the tool itself would draw.
+- `docs/extensions.md` → `pi.registerToolRenderer(resolver)`: one resolver per extension; `next()` returns what later resolvers or the tool itself would draw. A tool with no renderers of its own and no other resolver yields `undefined`.
+- `modes/interactive/interactive-mode.js:1883` resolves a tool's renderers once per row (`getRegisteredToolDefinition`) and hands the result to `ToolExecutionComponent` as the tool definition, so what the resolver returns is what pi draws.
+- `core/extensions/types.d.ts:372`: `ToolRenderContext` carries `state` (one object shared by a row's call and result slots), `lastComponent` (the previous component of the same slot), `invalidate()`, `expanded`, `durationMs`, and `outputPad` (line 402). `renderShell: "self"` (line 494) tells pi to skip its own `Box` padding and background.
+- `core/extensions/types.d.ts:78`: `KeybindingHints` gives `keyText()` and `keyHint()`. `core/keybindings.js:38`: the expand action is `app.tools.expand` (default `ctrl+o`); read it through `context.keyHint("app.tools.expand", "to expand")`, never from an imported copy.
+- `modes/interactive/components/tool-execution.js:76`: `getRenderContext` builds that context, and `:220` calls the call renderer and then the result renderer on every display update. A renderer that throws falls back to pi's own row (`:233`, `:252`).
+- `modes/interactive/components/tool-execution.js:116`: every returned component is wrapped in a `MouseRegion` whose left click calls `setExpanded(!expanded)` (`:120`), so a card expands on click in fullscreen mode without any code of its own. With `renderShell: "self"`, `render()` adds one blank line above the components and gives the row no background or padding.
+- `modes/interactive/interactive-mode.js:3969`: the expand key runs `toggleToolOutputExpansion` → `setToolsExpanded` → `setExpanded` on every tool row (`:3972`), and a row created later gets the current value at `:3041`. A card therefore only has to read `context.expanded`.
 - `core/nested-tool-calls.js`: a codemode script's nested calls emit `tool_execution_*` events with `parentToolCallId` (lines 116, 144, 163). `NestedCallRecorder` (line 27) caps the record at 256 calls (line 17) and marks it incomplete beyond that.
 - `core/agent-session.js:792`: the finished record lands on the tool result message as `nestedCalls`.
-- `core/keybindings.js:38`: the expand action is `app.tools.expand` (default `ctrl+o`). Read it from the keybindings passed into render contexts, not from an imported copy.
 
 ## Neighbours
 

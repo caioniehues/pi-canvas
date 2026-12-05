@@ -129,6 +129,25 @@ describe("an SVG fence in an assistant reply", () => {
     expect(pictureLines(lines)).toHaveLength(0);
     expect(plain(lines).join("\n")).toContain("```svg");
   });
+
+  it("draws the fence as code when pi's settings turn images off", async () => {
+    kitty();
+    const off = fakePi({ settings: { terminal: { showImages: false } } });
+    makeFigures()(off.api);
+    await off.start();
+    const lines = renderReply(reply(`A diagram:\n\n${FENCE}\n\nDone.`), 80);
+    expect(pictureLines(lines)).toHaveLength(0);
+    const drawn = plain(lines).join("\n");
+    expect(drawn).toContain("```svg");
+    expect(drawn).toContain("<rect");
+    await off.shutdown();
+
+    const on = fakePi({ settings: { terminal: { showImages: true } } });
+    makeFigures()(on.api);
+    await on.start();
+    expect(pictureLines(renderReply(reply(`A diagram:\n\n${FENCE}\n\nDone.`), 80))).toHaveLength(1);
+    await on.shutdown();
+  });
 });
 
 describe("what canvas leaves alone", () => {

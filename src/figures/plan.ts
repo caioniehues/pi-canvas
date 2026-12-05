@@ -166,6 +166,7 @@ function imageSegment(
 export function makeHook(
   internals: FigureInternals,
   cwd: () => string,
+  showImages: () => boolean,
   palette: () => ChartPalette = () => DARK_PALETTE,
 ): FiguresHook {
   return {
@@ -173,7 +174,8 @@ export function makeHook(
       // Most replies hold neither, and this runs on every streaming update.
       if (!text.includes("![") && !/(?:`{3,}|~{3,})/.test(text))
         return [{ kind: "markdown", text }];
-      const pictures = Boolean(internals.getCapabilities().images);
+      // pi's own `terminal.showImages` opt-out, which pi applies to tool output only.
+      const pictures = Boolean(internals.getCapabilities().images) && showImages();
       const options = rasterOptions(internals);
       const segments: Segment[] = [];
       for (const block of splitFences(text)) {

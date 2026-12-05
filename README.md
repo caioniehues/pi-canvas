@@ -61,15 +61,30 @@ A Markdown image whose target is a file on this machine is drawn as a picture to
 - A remote image is never fetched: an `http(s)` one stays a link.
 - A terminal without pictures shows a one-line label with the file's name, size and dimensions.
 
-Table charts and cards are the next tickets.
+Table charts are the next tickets.
+
+## Cards
+
+Each tool call is drawn as a card for oh-my-pi: the call in the top border, the result in the body, and its facts in
+the bottom border.
+
+- While a `bash` call runs, the border is the accent color, a spinner turns and a timer counts.
+- Once it settles, the last 10 output rows stay, and the bottom border holds the wall time, the timeout and the exit
+  code. A failed command draws a red border, an aborted one a yellow border.
+- `ctrl+o` (or a click in fullscreen mode) expands the card to the full output.
+- A tool that canvas has no card for keeps the drawing pi or another extension gives it.
+
+Cards take their colors from the pi theme and their padding from the `outputPad` setting. `read`, `edit`, `write`,
+`grep`, `find`, `ls`, codemode and the generic card are the next tickets.
 
 ## Load it
 
 ```sh
-pi -e ./figures.ts
+pi -e ./figures.ts -e ./cards.ts
 ```
 
-Or add the checkout to `packages` in `~/.pi/agent/settings.json`.
+Or add the checkout to `packages` in `~/.pi/agent/settings.json`. Both extensions live in this one package and can be
+loaded on their own.
 
 ## Known limit
 
@@ -81,6 +96,7 @@ graphics terminals such as Ghostty and Rex do this. Use fullscreen mode to keep 
 ```sh
 bun install          # also installs the pre-commit hook that runs `bun run check`
 bun run check        # typecheck, lint (warnings fail), format check, unit tests
+bun run e2e          # end-to-end: real pi in tmux and on a pty, with the scripted mock model
 ```
 
 The bundled font is a DejaVu Sans subset; its licence is in `assets/fonts/LICENSE-DejaVu.txt`.
