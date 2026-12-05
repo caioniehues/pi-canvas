@@ -29,7 +29,12 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
       });
       return;
     }
-    const dispose = bindFigures(makeHook(internals));
+    // A Local image is resolved against the session's working directory, which pi hands over at session start.
+    let cwd = process.cwd();
+    const dispose = bindFigures(makeHook(internals, () => cwd));
+    pi.on("session_start", (_event, ctx) => {
+      cwd = ctx.cwd;
+    });
     pi.on("session_shutdown", () => {
       dispose();
     });

@@ -236,6 +236,17 @@ describe("when pi's internals change", () => {
     await broken.shutdown();
   });
 
+  it("draws the reply as pi does and warns once when the image probe moved", async () => {
+    kitty();
+    const broken = fakePi();
+    makeFigures({ internals: { getImageDimensions: undefined as never } })(broken.api);
+    await broken.start();
+    expect(broken.warnings).toHaveLength(1);
+    expect(broken.warnings[0]).toContain("getImageDimensions");
+    expect(pictureLines(renderReply(reply(`A diagram:\n\n${FENCE}`), 80))).toHaveLength(0);
+    await broken.shutdown();
+  });
+
   it("draws the reply as pi does and warns once when the patched method moved", async () => {
     kitty();
     const broken = fakePi();

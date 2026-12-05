@@ -67,6 +67,17 @@ function decode(base64: string): Png {
   return { width, height, pixels };
 }
 
+/** The colour of one pixel, as the terminal receives it. */
+export function pixelAt(
+  base64: string,
+  x: number,
+  y: number,
+): readonly [number, number, number, number] {
+  const { width, pixels } = decode(base64);
+  const at = (y * width + x) * 4;
+  return [pixels[at] ?? 0, pixels[at + 1] ?? 0, pixels[at + 2] ?? 0, pixels[at + 3] ?? 0];
+}
+
 /** How many pixels of the picture are not fully transparent. */
 export function countOpaquePixels(base64: string): number {
   const { pixels } = decode(base64);
