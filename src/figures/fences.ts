@@ -20,8 +20,10 @@ interface Fence {
   readonly info: string;
 }
 
-const OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[ \t]*$/;
-const CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+// The language is the first word of the info string; the words after it (`svg title="x"`) are allowed and ignored.
+// A trailing `\r` is allowed, so a reply with CRLF line ends splits the same way.
+const OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[^`]*$/;
+const CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t\r]*$/;
 
 function opening(line: string | undefined): Fence | undefined {
   const match = line === undefined ? null : OPEN.exec(line);
