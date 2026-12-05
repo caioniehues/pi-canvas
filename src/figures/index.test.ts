@@ -90,6 +90,38 @@ describe("an SVG fence in an assistant reply", () => {
     expect(pictureLines(component.render(80))).toHaveLength(1);
   });
 
+  it("puts the picture after a thinking block when the reply opens with the fence", () => {
+    kitty();
+    install();
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "thinking", thinking: "Let me draw the plan." },
+        { type: "text", text: FENCE },
+      ],
+    };
+    const lines = plain(renderReply(message, 80));
+    const picture = lines.findIndex((line) => line.includes("\x1b_G"));
+    expect(picture).toBeGreaterThanOrEqual(0);
+    expect(lines.findIndex((line) => line.includes("Let me draw the plan."))).toBeLessThan(picture);
+  });
+
+  it("puts the picture before the next block when a fence-only block has no run of its own", () => {
+    kitty();
+    install();
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "text", text: FENCE },
+        { type: "text", text: "After the picture." },
+      ],
+    };
+    const lines = plain(renderReply(message, 80));
+    const picture = lines.findIndex((line) => line.includes("\x1b_G"));
+    expect(picture).toBeGreaterThanOrEqual(0);
+    expect(lines.findIndex((line) => line.includes("After the picture."))).toBeGreaterThan(picture);
+  });
+
   it("keeps a fence with another language as code", () => {
     kitty();
     install();

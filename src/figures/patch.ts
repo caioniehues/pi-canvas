@@ -119,28 +119,31 @@ function draw(
   figureSlots.set(instance as object, slots);
 
   const out: Component[] = [];
+  // A Figure before the block's first run stands where that run's child stands: after whatever content came before
+  // the block, which may be a thinking run, and before the next block's text.
   const leading = after.get(-1) ?? [];
-  let index = 0;
-  if (leading.length > 0) {
-    const first = children[0];
-    // pi opens the message with a blank line; a picture that starts the reply takes the place of the content after it.
-    if (first !== undefined && first instanceof internals.Spacer) {
-      out.push(first);
-      index = 1;
-    }
+  const firstRun = children.findIndex((child) => child instanceof internals.Markdown);
+  const leadingAt = firstRun < 0 ? children.length : firstRun;
+  const addLeading = (): void => {
+    if (leading.length === 0) return;
+    const before = out.at(-1);
+    // A blank line above the picture, as pi puts between its own visible blocks.
+    if (before !== undefined && !(before instanceof internals.Spacer))
+      out.push(new internals.Spacer(1));
     out.push(...leading);
-  }
+  };
   let runs = 0;
-  for (; index < children.length; index++) {
+  for (let index = 0; index < children.length; index++) {
+    if (index === leadingAt) addLeading();
     const child = children[index];
     if (child === undefined) continue;
     out.push(child);
     if (child instanceof internals.Markdown) {
-      // A blank line above the picture, as pi puts between its own visible blocks.
       for (const component of after.get(runs) ?? []) out.push(new internals.Spacer(1), component);
       runs += 1;
     }
   }
+  if (leadingAt === children.length) addLeading();
   container.children = out;
 }
 
