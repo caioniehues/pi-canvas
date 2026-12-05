@@ -6,7 +6,7 @@ check's tmux session, for a check about what a user reads. Both read this check'
 `extra`. Run the check files through test/run.sh.
 """
 import json, os, shlex
-from harness import check, finish, start_pi, typed, wait_for  # noqa: F401  (a check file imports only this module)
+from harness import check, finish, send, start_pi, typed, wait_for  # noqa: F401  (a check file imports only this module)
 from capture import Pi
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -40,6 +40,11 @@ def write_fluid_settings(settings):
     """Put pi-fluid's settings in this check's agent dir: pi-fluid reads fluid.json from the agent dir."""
     with open(os.path.join(AGENT, "fluid.json"), "w") as f:
         json.dump(settings, f)
+
+def write_canvas(contents):
+    """Put canvas.json in this check's agent dir, as the user or /canvas writes it; a string is written as it is."""
+    with open(os.path.join(AGENT, "canvas.json"), "w") as f:
+        f.write(contents if isinstance(contents, str) else json.dumps(contents))
 
 def fluid_args():
     """pi's `-e` for the pi-fluid checkout in PI_FLUID: a Figure's wait is pi-fluid's to show (test/README.md)."""
