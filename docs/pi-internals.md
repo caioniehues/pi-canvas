@@ -1,6 +1,6 @@
 # pi internals that canvas depends on
 
-Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works/pi-tui` 1.8.0). Paths are relative to each package's `dist/` in the installed pi release. After a pi update, check each line again and update the version above. Write a reference as `` `path.js:N`: `symbol` `` with a symbol that is on line N: `bun run check` (`scripts/check-pi-internals.ts`) then verifies it.
+Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent`, `pi-tui`, `pi-codemode` and `pi-ai` 1.8.0). Paths are relative to each package's `dist/` in the installed pi release; `pi-ai/dist/…` names its package. After a pi update, check each line again and update the version above. Write a reference as `` `path.js:N`: `symbol` `` with a symbol that is on line N: `bun run check` (`scripts/check-pi-internals.ts`) then verifies it, and checks that every backticked file name ending in .js or .d.ts exists.
 
 ## The assistant message (what figures patch, ADR 0001)
 

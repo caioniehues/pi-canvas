@@ -24,8 +24,8 @@ Before you touch a pi internal (a patch target, the image API, tool-call events,
 
 - `bun install` runs `prepare`, which installs the pre-commit hook that runs `bun run check`.
 - `bun run check` runs tsgo (`tsc`), oxlint with warnings failing, the oxfmt check, knip (unused files, exports and
-  dependencies; entries in `knip.json`), the docs checks (no word from a GLOSSARY `_Avoid_:` line; every line
-  reference in `docs/pi-internals.md` still matches the installed pi) and the unit tests. CI runs the same command.
+  dependencies; entries in `knip.json`), the docs checks (no word from a GLOSSARY `_Avoid_:` line; every file and
+  line reference in `docs/pi-internals.md` still matches the installed pi) and the unit tests. CI runs the same command.
 - `bun run e2e` runs `test/run.sh`: real pi with canvas loaded, the scripted mock model, tmux for what a user reads and
   a pty for the Kitty bytes a terminal consumes. It needs `pi` 1.8.x, `node`, `tmux` and `python3`; `check` does not run it.
 - Unit tests sit next to their modules as `*.test.ts` and drive canvas through the seams the spec names, never through
