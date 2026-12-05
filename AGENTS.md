@@ -28,5 +28,6 @@ Before you touch a pi internal (a patch target, the image API, tool-call events)
   a pty for the Kitty bytes a terminal consumes. It needs `tmux` and `python3`; `check` does not run it.
 - Unit tests sit next to their modules as `*.test.ts` and drive canvas through the seams the spec names, never through
   private helpers. `src/test-support.ts` holds the seam A harness: a real pi `AssistantMessageComponent` with the
-  capability forced. `src/cards/test-support.ts` holds the seam B harness: the renderer `registerToolRenderer` resolves,
-  driven with a row's arguments, result and lifecycle flags.
+  capability forced, a command registry for `/canvas`, and an agent directory of its own on every `fakePi()` call, so
+  no test reads the user's `canvas.json`. `src/cards/test-support.ts` holds the seam B harness: the renderer
+  `registerToolRenderer` resolves, driven with a row's arguments, result and lifecycle flags.
