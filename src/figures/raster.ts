@@ -45,10 +45,6 @@ function oneLine(message: string): string {
   return message.replaceAll(/\s+/g, " ").trim();
 }
 
-function reason(error: unknown): string {
-  return oneLine(error instanceof Error ? error.message : String(error));
-}
-
 function failure(error: string): RasterResult {
   return { ok: false, error: oneLine(error) };
 }
@@ -95,8 +91,8 @@ export function rasterizeSvg(source: string, options: RasterOptions): RasterResu
     const probe = rendererFor(svg);
     width = probe.width;
     height = probe.height;
-  } catch (error) {
-    return remember(key, failure(`the SVG cannot be read: ${reason(error)}`));
+  } catch {
+    return remember(key, failure("the SVG could not be read"));
   }
 
   const target = targetSize(width, height, options);
@@ -105,7 +101,7 @@ export function rasterizeSvg(source: string, options: RasterOptions): RasterResu
   try {
     const png = rendererFor(svg, target).render().asPng();
     return remember(key, { ok: true, base64: png.toString("base64") });
-  } catch (error) {
-    return remember(key, failure(`the SVG cannot be drawn: ${reason(error)}`));
+  } catch {
+    return remember(key, failure("the SVG could not be drawn"));
   }
 }

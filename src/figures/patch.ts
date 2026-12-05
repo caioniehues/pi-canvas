@@ -90,7 +90,8 @@ function plan(message: unknown, hook: FiguresHook): Plan | undefined {
       runs += 1;
     }
   }
-  if (figures.length === 0) return undefined;
+  // Unchanged text needs no copy: pi draws it exactly as it always does.
+  if (figures.length === 0 && blocks.length === content.length) return undefined;
   return { message: { ...(message as object), content: blocks }, figures };
 }
 

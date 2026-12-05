@@ -34,7 +34,7 @@ export function makeHook(internals: FigureInternals): FiguresHook {
   return {
     segments(text: string): readonly Segment[] {
       const blocks = splitFences(text);
-      if (blocks.length === 1) return [{ kind: "markdown", text }];
+      if (!blocks.some((block) => block.kind === "svg")) return [{ kind: "markdown", text }];
       if (!internals.getCapabilities().images) return [{ kind: "markdown", text }];
       const options = rasterOptions(internals);
       const segments: Segment[] = [];
