@@ -11,17 +11,25 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 - `modes/interactive/interactive-mode.js:3022` creates the streaming component; line 3407 creates components for finished and restored messages. Both pass the same constructor arguments.
 - `new AssistantMessageComponent()` accepts no message, which the Internals check uses to look at an instance without drawing one.
 
+## Theme colors (what a chart is drawn with)
+
+- `core/extensions/types.d.ts:204`: `ExtensionUIContext.theme` holds the current pi `Theme`. In `modes/interactive/interactive-mode.js:2276` its getter returns the module-level `theme` proxy, so reading `ctx.ui.theme` at drawing time follows a theme change made with `/theme`. canvas keeps the `ui` object from `session_start` and reads `.theme` on each chart.
+- `modes/interactive/theme/theme.d.ts`: `Theme.colors` holds the concrete `Color` of every token (`text`, `muted`, `borderMuted`, `accent`, `borderAccent`, `success`, `warning`, `error`, `mdLink`, …), and `Theme.appearance` is `"dark"` or `"light"`.
+- `@earendil-works/pi-tui` exports `colorToHex` from its root (`index.d.ts:3`), which is how canvas turns those colors into the hex strings resvg draws. `getResolvedThemeColors` and `isLightTheme` exist in the theme module but are **not** exported from the pi root, and the package `exports` map blocks a deep import, so canvas reads `ctx.ui.theme` instead.
+
 ## The TUI components the patch identifies
 
 - `components/markdown.js:213` and `components/spacer.js:4`: `Markdown` and `Spacer` are exported from the pi-tui root (`index.js`), so `instanceof` works on the children pi made. The patch uses both to find the child that carried a text run and the blank line that opens a message.
 
 ## Pictures in the terminal
 
-- `terminal-image.js:60`: `TERM_PROGRAM=rex` is detected as `images: "kitty"`.
+- `terminal-image.js:60`: `TERM_PROGRAM=rex` is detected as `images: "kitty"`. Lines 46–47: under `TMUX` (or `TERM=tmux…`) pi always returns `images: null`, so an end-to-end check that needs pictures forces the capability with `PI_IMAGE_PROTOCOL=kitty` (read at line 115).
 - `terminal-image.js`: `getCapabilities` (129), `setCapabilities` (156; tests force a capability with it), `getCellDimensions` (10), `allocateImageId` (210), `encodeKitty` (215), `calculateImageRows` (456), `getImageDimensions` (570), `renderImage` (585). These are exported from the pi-tui root (`index.js:46`), with `Image` (`index.js:12`). `isImageLine` (161) is **not** exported; a picture line is one that contains `\x1b_G` or `\x1b]1337;File=`.
 - `terminal-image.js:570`: `getImageDimensions(base64, mimeType)` reads a PNG, JPEG, GIF or WebP header. Figures use it to accept a file as an image and to size the picture, and the Internals check requires it (`src/figures/internals.ts`).
 - `components/image.js:52`: `Image.render(width)` returns the Kitty sequence on the first line and `rows - 1` empty lines, so the TUI reserves the picture's height. It caps width at `maxWidthCells` (default 60, and at `width - 2`); pass a larger value for **Figures**. A Figure passes `maxWidthCells: 100` and `maxHeightCells: 30` (line 59) and lets pi fit the aspect ratio. `Image` draws its text fallback only when `renderImage` returns nothing, which a PNG never does when the capability has images.
 - `components/markdown.js:334`: `Markdown` passes image lines through unwrapped and splits them on newlines.
+- `core/settings-manager.js:932`: `getTerminalCapabilityOverrides()` turns `terminal.images: false` into `images: null`; that is pi's own switch for pictures, and canvas only sees it through the capability. Lines 941–943: `terminal.showImages` (default `true`) is a separate opt-out that pi applies to tool output, so canvas reads it itself and keeps the fence code when it is false.
+- `pi.getSettings()` throws during extension loading (`core/extensions/loader.js:132`, "Extension runtime not initialized"), so canvas reads `terminal.showImages` in its `session_start` handler.
 - `components/image.js:9-33`: `setImageTranscoder` registers the converter Kitty needs, and the cache it clears. pi's interactive mode registers a photon one at startup (`modes/interactive/interactive-mode.js:1715` → `utils/image-convert.js:69`), so pi-tui's `Image` draws a JPEG, GIF or WebP on a Kitty terminal; without it, a non-PNG image draws pi's text fallback. Figures hand `Image` the file's own bytes and mime type, so they get whichever conversion pi has registered.
 - `Markdown` draws a Markdown image (`![alt](target)`) as its alt text alone, so a remote image that must stay a link is rewritten as a Markdown link before pi sees it.
 

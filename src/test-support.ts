@@ -134,9 +134,20 @@ export interface Loaded {
   start(): Promise<void>;
 }
 
-/** A pi run: one `on` registry and a UI that records warnings. */
+/** The part of pi's settings that canvas reads. */
+export interface PiSettings {
+  readonly terminal?: { readonly showImages?: boolean };
+}
+
+/** A pi run: one `on` registry, pi's settings and a UI that records warnings. */
 export function fakePi(
-  options: { readonly cwd?: string; readonly expanded?: () => boolean } = {},
+  options: {
+    readonly cwd?: string;
+    readonly expanded?: () => boolean;
+    readonly settings?: PiSettings;
+    /** The theme the session reports, or undefined for a pi with no theme. */
+    readonly theme?: unknown;
+  } = {},
 ): Loaded {
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
   const warnings: string[] = [];
@@ -147,12 +158,14 @@ export function fakePi(
         if (type === "warning") warnings.push(message);
       },
       getToolsExpanded: options.expanded ?? (() => false),
+      theme: options.theme,
     },
   };
   const api = {
     on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
       handlers.set(name, [...(handlers.get(name) ?? []), handler]);
     },
+    getSettings: () => options.settings ?? {},
   } as unknown as ExtensionAPI;
   const run = async (name: string) => {
     for (const handler of handlers.get(name) ?? []) await handler({}, ctx);

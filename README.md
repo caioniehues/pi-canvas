@@ -27,10 +27,41 @@ A closed `svg` fence in an assistant reply becomes a picture:
 - Ctrl+O, pi's own expand key, shows the source below each Figure and hides it again. The source is drawn as pi draws
   code, so it can be read and copied.
 
+A closed `chart` fence becomes a chart, in pi-unicode-charts' format:
+
+````
+```chart
+type: bar
+title: Monthly net change
+data:
+Jan -8
+Feb 5
+Mar 12
+Apr -3
+```
+````
+
+- The types are `bar`, `line`, `scatter`, `sparkline`, `heatmap` and `pie`; `histogram` draws as `bar`. Values may be
+  separated by whitespace, commas, tabs or pipes, and `%`, a negative value and a label of several words all read.
+- A `series: Read, Write` line followed by one value per series on each row draws grouped bars, one line per series, or
+  one color per series in the legend.
+- Chart colors come from the active pi theme on a transparent background, so a chart follows a dark or a light theme.
+- A terminal without pictures shows the chart as Unicode text instead.
+- An invalid or unfinished Chart fence stays exactly as pi draws it: a chart never hides content.
+
+A Markdown image whose target is a file on this machine is drawn as a picture too:
+
+```md
+![the plot](plots/trend.png)
+```
+
+- Absolute paths and paths relative to the session's working directory both work.
+- PNG, JPEG, GIF (first frame) and WebP up to 10 MB. A larger file, a missing file and a file that is not an image keep
+  the Markdown pi would draw and add one line that says why.
 - A remote image is never fetched: an `http(s)` one stays a link.
 - A terminal without pictures shows a one-line label with the file's name, size and dimensions.
 
-Chart fences and table charts are the next tickets.
+Table charts are the next tickets.
 
 ## Cards
 
@@ -67,6 +98,7 @@ graphics terminals such as Ghostty and Rex do this. Use fullscreen mode to keep 
 ```sh
 bun install          # also installs the pre-commit hook that runs `bun run check`
 bun run check        # typecheck, lint (warnings fail), format check, unit tests
+bun run e2e          # end-to-end: real pi in tmux and on a pty, with the scripted mock model
 ```
 
 The bundled font is a DejaVu Sans subset; its licence is in `assets/fonts/LICENSE-DejaVu.txt`.
