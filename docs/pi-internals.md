@@ -11,6 +11,12 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 - `modes/interactive/interactive-mode.js:3022` creates the streaming component; line 3407 creates components for finished and restored messages. Both pass the same constructor arguments.
 - `new AssistantMessageComponent()` accepts no message, which the Internals check uses to look at an instance without drawing one.
 
+## Theme colors (what a chart is drawn with)
+
+- `core/extensions/types.d.ts:204`: `ExtensionUIContext.theme` holds the current pi `Theme`. In `modes/interactive/interactive-mode.js:2276` its getter returns the module-level `theme` proxy, so reading `ctx.ui.theme` at drawing time follows a theme change made with `/theme`. canvas keeps the `ui` object from `session_start` and reads `.theme` on each chart.
+- `modes/interactive/theme/theme.d.ts`: `Theme.colors` holds the concrete `Color` of every token (`text`, `muted`, `borderMuted`, `accent`, `borderAccent`, `success`, `warning`, `error`, `mdLink`, …), and `Theme.appearance` is `"dark"` or `"light"`.
+- `@earendil-works/pi-tui` exports `colorToHex` from its root (`index.d.ts:3`), which is how canvas turns those colors into the hex strings resvg draws. `getResolvedThemeColors` and `isLightTheme` exist in the theme module but are **not** exported from the pi root, and the package `exports` map blocks a deep import, so canvas reads `ctx.ui.theme` instead.
+
 ## The TUI components the patch identifies
 
 - `components/markdown.js:213` and `components/spacer.js:4`: `Markdown` and `Spacer` are exported from the pi-tui root (`index.js`), so `instanceof` works on the children pi made. The patch uses both to find the child that carried a text run and the blank line that opens a message.

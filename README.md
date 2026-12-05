@@ -25,7 +25,29 @@ A closed `svg` fence in an assistant reply becomes a picture:
 - No SVG source loads anything: external `href`s and `<foreignObject>` are dropped before drawing.
 - Text draws with the system fonts plus a bundled fallback font.
 
-Chart fences, table charts, local images and cards are the next tickets.
+A closed `chart` fence becomes a chart, in pi-unicode-charts' format:
+
+````
+```chart
+type: bar
+title: Monthly net change
+data:
+Jan -8
+Feb 5
+Mar 12
+Apr -3
+```
+````
+
+- The types are `bar`, `line`, `scatter`, `sparkline`, `heatmap` and `pie`; `histogram` draws as `bar`. Values may be
+  separated by whitespace, commas, tabs or pipes, and `%`, a negative value and a label of several words all read.
+- A `series: Read, Write` line followed by one value per series on each row draws grouped bars, one line per series, or
+  one color per series in the legend.
+- Chart colors come from the active pi theme on a transparent background, so a chart follows a dark or a light theme.
+- A terminal without pictures shows the chart as Unicode text instead.
+- An invalid or unfinished Chart fence stays exactly as pi draws it: a chart never hides content.
+
+Table charts, local images and cards are the next tickets.
 
 ## Load it
 
