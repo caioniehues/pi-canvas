@@ -77,7 +77,7 @@ interface Action {
 }
 
 /** The nested-call record a finished call's tool result message carries, if any. */
-export function recordOf(input: CardInput): NestedCalls | undefined {
+function recordOf(input: CardInput): NestedCalls | undefined {
   const record = input.result?.nestedCalls as NestedCalls | undefined;
   return record !== undefined && Array.isArray(record.calls) ? record : undefined;
 }
