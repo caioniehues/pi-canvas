@@ -154,6 +154,8 @@ export interface Loaded {
   command(name: string): FakeCommand | undefined;
   shutdown(): Promise<void>;
   start(): Promise<void>;
+  /** Fires one pi event with the event a run of that kind carries. */
+  emit(name: string, event: unknown): Promise<void>;
 }
 
 /** The part of pi's settings that canvas reads. */
@@ -172,6 +174,7 @@ export function fakePi(
     readonly settings?: PiSettings;
     /** The theme the session reports, or undefined for a pi with no theme. */
     readonly theme?: unknown;
+    /** The run mode pi reports, interactive unless a test says otherwise. */
     readonly mode?: "tui" | "rpc" | "json" | "print";
     /** Drives `ctx.ui.custom`: the factory, run the way pi's own TUI runs it, until `done()` is called. */
     readonly custom?: (factory: CustomFactory) => Promise<unknown>;
@@ -207,8 +210,8 @@ export function fakePi(
     },
     getSettings: () => options.settings ?? {},
   } as unknown as ExtensionAPI;
-  const run = async (name: string) => {
-    for (const handler of handlers.get(name) ?? []) await handler({}, ctx);
+  const run = async (name: string, event: unknown = {}) => {
+    for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
   };
   return {
     api,
@@ -218,5 +221,6 @@ export function fakePi(
     command: (name: string) => commands.get(name),
     shutdown: () => run("session_shutdown"),
     start: () => run("session_start"),
+    emit: (name, event) => run(name, event),
   };
 }

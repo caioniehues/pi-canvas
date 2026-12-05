@@ -79,6 +79,10 @@ reply is complete:
 - The chart is added only when the reply is complete, so a growing table never redraws its chart.
 - A terminal without pictures keeps the plain table.
 
+In an interactive session whose terminal draws pictures, canvas adds one short section to the system prompt (at most
+100 tokens, counted by `gpt-tokenizer`) that names these figures and the `chart` types, so the model writes them without
+being asked. Print mode, RPC mode and a terminal without pictures get no hint and pay no tokens for it.
+
 ## Cards
 
 Each tool call is drawn as a card for oh-my-pi: the call in the top border, the result in the body, and its facts in

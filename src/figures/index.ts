@@ -8,6 +8,7 @@
 import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { runCanvasCommand } from "../canvas-command.ts";
 import { DARK_PALETTE, type ChartPalette, chartPalette } from "../chart/palette.ts";
+import { installPromptHint } from "../prompt-hint.ts";
 import { type Settings, readSettings, settingsPath, writeSettings } from "../settings.ts";
 import { type FigureInternals, checkInternals, piInternals } from "./internals.ts";
 import { bindFigures, installFiguresPatch, watchFiguresExpanded } from "./patch.ts";
@@ -67,6 +68,13 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
         () => settings.figures,
         currentPalette(pi),
       ),
+    );
+    // The hint tells the model which figures it may write, and follows the same gate: the terminal draws pictures and
+    // pi's `terminal.showImages` allows them.
+    installPromptHint(
+      pi,
+      () => internals.getCapabilities().images !== null && images,
+      () => settings.figures.enabled,
     );
     pi.on("session_start", (_event, ctx) => {
       if (loaded.invalid && !warned.has(path)) {

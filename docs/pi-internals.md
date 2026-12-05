@@ -37,6 +37,14 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 
 - `core/extensions/types.d.ts:247`: `ExtensionContext.cwd` is the session's working directory. Figures take it at `session_start` and resolve a relative image path against it, with `process.cwd()` as the value before that.
 
+## The system prompt (what the Prompt hint edits)
+
+- `core/extensions/types.d.ts:237-242`: `ExtensionContext.mode` is `"tui" | "rpc" | "json" | "print"`; only `"tui"` is interactive. `ctx.hasUI` is also true in RPC mode, so it is not the gate for anything terminal-only.
+- `core/extensions/types.d.ts:748-753`: a `before_agent_start` event carries `systemPromptOptions` as a mutable `NormalizedBuildSystemPromptOptions`; later handlers see in-place changes.
+- `core/system-prompt.js:68-119`: `buildSystemPromptSections` copies `sections`, rejects a name that is not `[a-z][a-z0-9_-]*` (line 7), skips empty content and wraps each custom section in a tag of its own name. That is how `canvas_figures` reaches the model, and what pi diffs into one appended system message.
+- `core/system-prompt.js:125-128`: when `forceSystemPrompt` is set, `buildSystemPromptState` returns that text alone with no sections, so the hint appends to the forced prompt instead.
+- `core/config.js:517`: `getAgentDir()` reads `PI_CODING_AGENT_DIR` on every call (line 495 names the variable), so `canvas.json` follows the run's agent directory, including the e2e harness's throwaway one.
+
 ## Expanding a Figure
 
 - pi 1.8.0 has no expanded flag on an assistant message, and `AssistantMessageComponent` has no `setExpanded`. The expand key runs `toggleToolOutputExpansion` → `setToolsExpanded` (`modes/interactive/interactive-mode.js:3969` and `:3972`), which calls `setExpanded(expanded)` on every chat child that passes `isExpandable` (line 105: the object has a `setExpanded` function). The key itself is bound by pi at line 2638 (`app.tools.expand`), so canvas adds `setExpanded` to the patched prototype and never reads a key.
