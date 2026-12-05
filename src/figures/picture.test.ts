@@ -1,3 +1,4 @@
+import { AssistantMessageComponent, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFigures } from "./index.ts";
 import {
@@ -8,6 +9,7 @@ import {
   pictureLines,
   pictures,
   plain,
+  prepareTheme,
   renderReply,
   reply,
 } from "../test-support.ts";
@@ -130,12 +132,19 @@ describe("the size of a picture", () => {
   it("is drawn again at the new size when the width changes", () => {
     kitty();
     install();
-    const source = `${BLUE}`;
-    const text = reply(`\`\`\`svg\n${source}\n\`\`\``);
-    const first = pictures(renderReply(text, 160))[0];
-    const second = pictures(renderReply(text, 50))[0];
-    const before = control(first?.controls ?? "", "c") ?? 0;
-    const after = control(second?.controls ?? "", "c") ?? 0;
-    expect(after).toBeLessThan(before);
+    prepareTheme();
+    // One component rendered at two widths, as a terminal resize does.
+    const component = new AssistantMessageComponent(
+      reply(`\`\`\`svg\n${BLUE}\n\`\`\``) as never,
+      false,
+      getMarkdownTheme(),
+      "Thinking...",
+      1,
+      [],
+    );
+    const before = control(pictures(component.render(160))[0]?.controls ?? "", "c") ?? 0;
+    const after = control(pictures(component.render(50))[0]?.controls ?? "", "c") ?? 0;
+    expect(before).toBe(100);
+    expect(after).toBeLessThanOrEqual(50);
   });
 });
