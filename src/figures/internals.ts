@@ -47,6 +47,8 @@ export interface InternalsReport {
 interface Probe {
   contentContainer?: { children?: unknown; clear?: unknown };
   lastMessage?: unknown;
+  markdownTheme?: unknown;
+  outputPad?: unknown;
   markdownSlots?: unknown;
 }
 
@@ -69,6 +71,10 @@ function probeAssistantMessage(internals: FigureInternals, missing: string[]): v
   }
   if (!Object.hasOwn(instance, "lastMessage"))
     missing.push("AssistantMessageComponent.lastMessage");
+  // The source below an expanded Figure is pi's Markdown, built with the message's own theme and padding.
+  if (!Object.hasOwn(instance, "markdownTheme"))
+    missing.push("AssistantMessageComponent.markdownTheme");
+  if (!Object.hasOwn(instance, "outputPad")) missing.push("AssistantMessageComponent.outputPad");
 }
 
 function probeImage(internals: FigureInternals, missing: string[]): void {

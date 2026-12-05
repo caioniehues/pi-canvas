@@ -44,6 +44,11 @@ function refusal(target: string, reason: string): string {
   return `\`image: ${target.replaceAll("`", "'")} ${reason}\``;
 }
 
+/** The source Ctrl+O shows below a Local image: the Markdown line the model wrote, drawn as code. */
+function sourceLine(line: string): string {
+  return ["```md", line, "```"].join("\n");
+}
+
 /** What a terminal without pictures shows in place of a Local image: its name, its size and its dimensions. */
 function label(image: LocalImage): string {
   return `[Image: ${image.name} ${formatBytes(image.bytes)} ${image.widthPx}x${image.heightPx}]`;
@@ -59,6 +64,7 @@ type Run =
       readonly target: string;
     };
 
+/** The Markdown cut into its other lines and the standalone image lines between them. */
 function splitImages(text: string): readonly Run[] {
   const runs: Run[] = [];
   let lines: string[] = [];
@@ -106,6 +112,7 @@ function imageSegment(
   return {
     kind: "figure",
     key: loaded.key,
+    source: sourceLine(run.line),
     create: () =>
       new internals.Image(
         image.base64,
@@ -151,6 +158,7 @@ export function makeHook(internals: FigureInternals, cwd: () => string): Figures
         segments.push({
           kind: "figure",
           key: block.source,
+          source: block.fence,
           create: () =>
             new internals.Image(data, "image/png", IMAGE_THEME, {
               maxWidthCells: MAX_COLUMNS,

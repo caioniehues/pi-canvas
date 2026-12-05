@@ -121,6 +121,11 @@ export function control(controls: string, name: string): number | undefined {
   return match?.[1] === undefined ? undefined : Number.parseInt(match[1], 10);
 }
 
+/** pi's duck-typed expansion call, as `InteractiveMode.setToolsExpanded` makes it on each chat child. */
+export function setExpanded(component: object, expanded: boolean): void {
+  (component as { setExpanded(expanded: boolean): void }).setExpanded(expanded);
+}
+
 /** What the extension factory returns for pi: the events it registered and the warnings it showed. */
 export interface Loaded {
   readonly api: ExtensionAPI;
@@ -130,7 +135,9 @@ export interface Loaded {
 }
 
 /** A pi run: one `on` registry and a UI that records warnings. */
-export function fakePi(options: { cwd?: string } = {}): Loaded {
+export function fakePi(
+  options: { readonly cwd?: string; readonly expanded?: () => boolean } = {},
+): Loaded {
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
   const warnings: string[] = [];
   const ctx = {
@@ -139,6 +146,7 @@ export function fakePi(options: { cwd?: string } = {}): Loaded {
       notify: (message: string, type?: string) => {
         if (type === "warning") warnings.push(message);
       },
+      getToolsExpanded: options.expanded ?? (() => false),
     },
   };
   const api = {

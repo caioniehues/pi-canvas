@@ -6,7 +6,7 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 
 - `AssistantMessageComponent` is exported from the package root (`index.js:43`), so canvas can reach its prototype without deep imports.
 - `modes/interactive/components/assistant-message.js:82`: `updateContent(message, isStreaming)` clears `contentContainer` and rebuilds it on every update. It reuses `Markdown` components across updates through `markdownSlots` (line 88), keyed by position and kind.
-- The instance fields the patch reads and writes (line numbers in the same file): `contentContainer` (line 11, a `Container` whose `children` is a plain array), `lastMessage` (line 17; `invalidate` at lines 43 and 51 hands it back to `updateContent`, so the patch puts the whole message back there), `isStreaming` (line 20). One text block becomes one unwrapped `Markdown` child; a thinking run is wrapped in a `MouseRegion`, which is how the patch tells them apart. The patch never reads `outputPad`, `markdownTheme` or the `Markdown` options: pi builds every Markdown run itself, so pi's transformers still apply.
+- The instance fields the patch reads and writes (line numbers in the same file): `contentContainer` (line 11, a `Container` whose `children` is a plain array), `lastMessage` (line 17; `invalidate` at lines 43 and 51 hands it back to `updateContent`, so the patch puts the whole message back there), `isStreaming` (line 20), `markdownTheme` (line 13) and `outputPad` (line 15), which the expanded source below a **Figure** is built with. One text block becomes one unwrapped `Markdown` child; a thinking run is wrapped in a `MouseRegion`, which is how the patch tells them apart. pi builds every Markdown run for the reply itself, options included, so pi's transformers still apply; the patch builds only the source below an expanded **Figure**.
 - Same file, lines 115–116: each assistant text block becomes one `new Markdown(text, outputPad, 0, markdownTheme, undefined, { transform })`. The transform runs pi's Markdown transformers, including pi-fluid's and pi's own Mermaid transformer.
 - `modes/interactive/interactive-mode.js:3022` creates the streaming component; line 3407 creates components for finished and restored messages. Both pass the same constructor arguments.
 - `new AssistantMessageComponent()` accepts no message, which the Internals check uses to look at an instance without drawing one.
@@ -28,6 +28,12 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 ## The session
 
 - `core/extensions/types.d.ts:247`: `ExtensionContext.cwd` is the session's working directory. Figures take it at `session_start` and resolve a relative image path against it, with `process.cwd()` as the value before that.
+
+## Expanding a Figure
+
+- pi 1.8.0 has no expanded flag on an assistant message, and `AssistantMessageComponent` has no `setExpanded`. The expand key runs `toggleToolOutputExpansion` → `setToolsExpanded` (`modes/interactive/interactive-mode.js:3969` and `:3972`), which calls `setExpanded(expanded)` on every chat child that passes `isExpandable` (line 105: the object has a `setExpanded` function). The key itself is bound by pi at line 2638 (`app.tools.expand`), so canvas adds `setExpanded` to the patched prototype and never reads a key.
+- pi creates an assistant message component without applying the current expansion state (line 3022 streaming, line 3407 restored), while tool components get `setExpanded(toolOutputExpanded)` at creation (line 3041). The patch therefore reads `ctx.ui.getToolsExpanded()` (line 2293; the non-interactive UI answers `false`, `core/extensions/runner.js:162`) and keeps the last `setExpanded` value as its fallback.
+- `setExpanded` re-runs the patched `updateContent` with `lastMessage`, the way pi's own `setHideThinkingBlock` does (line 47). The source below the picture is a pi `Markdown` built from `markdownTheme` and `outputPad`.
 
 ## Tool calls (what cards draw)
 
