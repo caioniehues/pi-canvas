@@ -93,7 +93,7 @@ function sliceArc(path: string): {
   end: [number, number];
 } {
   const match =
-    /^M ([\d.-]+) ([\d.-]+) L ([\d.-]+) ([\d.-]+) A [\d.-]+ [\d.-]+ 0 0 1 ([\d.-]+) ([\d.-]+) Z$/u.exec(
+    /^M ([\d.-]+) ([\d.-]+) L ([\d.-]+) ([\d.-]+) A [\d.-]+ [\d.-]+ 0 [01] 1 ([\d.-]+) ([\d.-]+) Z$/u.exec(
       path,
     );
   if (match === null) throw new Error(`not a slice path: ${path}`);
@@ -182,6 +182,17 @@ describe("a pie chart", () => {
     expect(new Set(fills).size).toBe(4);
   });
 
+  it("draws a slice over half the circle as the large arc", () => {
+    const spec: ChartSpec = {
+      kind: "pie",
+      labels: ["Most", "Rest"],
+      series: [{ name: "", values: [60, 40] }],
+    };
+    const [first = ""] = slicePaths(chartSvg(spec, DARK_PALETTE));
+    // M cx cy L x y A r r 0 <large-arc> 1 x y Z
+    expect(first.split(" ")[10]).toBe("1");
+  });
+
   it("makes the slice angles add up to a full circle", () => {
     const arcs = slicePaths(chartSvg(PIE, DARK_PALETTE)).map(sliceArc);
     const sweeps = arcs.map((arc) => {
@@ -207,6 +218,18 @@ describe("the other chart kinds", () => {
     const svg = chartSvg(spec, DARK_PALETTE);
     expect(svg.match(/<path class="line"/gu)).toHaveLength(1);
     expect(svg).not.toContain('class="tick"');
+  });
+
+  it("draws one path per series of a sparkline, so no series goes missing", () => {
+    const spec: ChartSpec = {
+      kind: "sparkline",
+      labels: ["1", "2", "3"],
+      series: [
+        { name: "Read", values: [3, 1, 9] },
+        { name: "Write", values: [2, 4, 6] },
+      ],
+    };
+    expect(chartSvg(spec, DARK_PALETTE).match(/<path class="line"/gu)).toHaveLength(2);
   });
 
   it("draws a scatter as one dot per point", () => {

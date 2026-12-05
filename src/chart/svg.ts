@@ -86,9 +86,38 @@ interface Plot {
   readonly bottom: number;
   readonly minimum: number;
   readonly maximum: number;
+  /** The value of each gridline, in draw order from the top. */
+  readonly ticks: readonly number[];
 }
 
-/** The value range a chart draws, with zero included for bar and pie charts. */
+/** A range whose ticks land on round steps of 1, 2, 2.5 or 5 times a power of ten. */
+function roundRange(
+  lowest: number,
+  highest: number,
+): { minimum: number; maximum: number; ticks: readonly number[] } {
+  let low = lowest;
+  let high = highest;
+  if (high - low < 1e-9) {
+    const pad = Math.abs(high) / 2 || 0.5;
+    low -= pad;
+    high += pad;
+  }
+  const rough = (high - low) / 3;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const residual = rough / magnitude;
+  const step =
+    magnitude *
+    (residual <= 1 ? 1 : residual <= 2 ? 2 : residual <= 2.5 ? 2.5 : residual <= 5 ? 5 : 10);
+  const minimum = Math.floor(low / step) * step;
+  const maximum = Math.ceil(high / step) * step;
+  const ticks: number[] = [];
+  for (let value = minimum; value <= maximum + step / 1000; value += step) {
+    ticks.push(Math.round(value * 1000) / 1000);
+  }
+  return { minimum, maximum, ticks };
+}
+
+/** The value range a chart draws, with zero included for bar charts. */
 function plotOf(spec: ChartSpec, includeZero: boolean, top = plotTop(spec)): Plot {
   const values = spec.series.flatMap((series) => series.values);
   const lowest = values.length === 0 ? 0 : Math.min(...values);
@@ -96,8 +125,10 @@ function plotOf(spec: ChartSpec, includeZero: boolean, top = plotTop(spec)): Plo
   return {
     top,
     bottom: top + (spec.kind === "sparkline" ? SPARK_HEIGHT : PLOT_HEIGHT),
-    minimum: includeZero ? Math.min(0, lowest) : lowest,
-    maximum: includeZero ? Math.max(0, highest) : highest,
+    ...roundRange(
+      includeZero ? Math.min(0, lowest) : lowest,
+      includeZero ? Math.max(0, highest) : highest,
+    ),
   };
 }
 
@@ -115,8 +146,7 @@ function xOf(row: number, count: number, plotLeft: number, plotWidth: number): n
 /** The gridlines and their tick labels, on round steps of the value range. */
 function gridlines(plot: Plot, palette: ChartPalette, plotLeft: number, plotRight: number): string {
   const parts: string[] = [];
-  for (let index = 0; index < 4; index++) {
-    const value = plot.maximum - ((plot.maximum - plot.minimum) * index) / 3;
+  for (const value of plot.ticks) {
     const y = yOf(value, plot);
     parts.push(
       `<line class="grid" x1="${num(plotLeft)}" y1="${num(y)}" x2="${num(plotRight)}" y2="${num(y)}" stroke="${palette.border}" stroke-opacity="0.5" />`,
@@ -244,23 +274,23 @@ function drawPlot(spec: ChartSpec, palette: ChartPalette): { body: string; heigh
   };
 }
 
-/** One flat line, with no axis, for a sparkline. */
+/** One flat line per series, with no axis, for a sparkline. */
 function drawSparkline(spec: ChartSpec, palette: ChartPalette): { body: string; height: number } {
   const top = plotTop(spec) + 10;
   const plot = plotOf(spec, false, top);
-  const values = spec.series[0]?.values ?? [];
-  const points = values.map((value, row) => ({
-    x: xOf(row, values.length, PAD, WIDTH - 2 * PAD),
-    y: yOf(value, plot),
-  }));
-  const path = points
-    .map((point, index) => `${index === 0 ? "M" : "L"}${num(point.x)},${num(point.y)}`)
-    .join(" ");
+  const count = spec.labels.length;
+  const paths = spec.series.map((series, at) => {
+    const points = series.values.map((value, row) => ({
+      x: xOf(row, count, PAD, WIDTH - 2 * PAD),
+      y: yOf(value, plot),
+    }));
+    const path = points
+      .map((point, index) => `${index === 0 ? "M" : "L"}${num(point.x)},${num(point.y)}`)
+      .join(" ");
+    return `<path class="line" d="${path}" fill="none" stroke="${seriesColor(palette, at)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`;
+  });
   return {
-    body: [
-      titleLine(spec, palette),
-      `<path class="line" d="${path}" fill="none" stroke="${seriesColor(palette, 0)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`,
-    ].join(""),
+    body: [titleLine(spec, palette), ...paths].join(""),
     height: Math.ceil(plot.bottom + PAD),
   };
 }
@@ -282,9 +312,12 @@ function drawPie(spec: ChartSpec, palette: ChartPalette): { body: string; height
     done += Math.max(0, value);
     const isLast = row === values.length - 1;
     const end = isLast ? pointAt(0) : pointAt(total > 0 ? done / total : 0);
+    const sweep = total > 0 ? (Math.max(0, value) / total) * 360 : 0;
+    // An arc flag of 0 draws the shorter arc, so a slice over half the circle needs 1.
+    const largeArc = sweep > 180 ? 1 : 0;
     const color = seriesColor(palette, row);
     shapes.push(
-      `<path class="slice" d="M ${num(centerX)} ${num(centerY)} L ${num(start[0])} ${num(start[1])} A ${PIE_RADIUS} ${PIE_RADIUS} 0 0 1 ${num(end[0])} ${num(end[1])} Z" fill="${color}" />`,
+      `<path class="slice" d="M ${num(centerX)} ${num(centerY)} L ${num(start[0])} ${num(start[1])} A ${PIE_RADIUS} ${PIE_RADIUS} 0 ${largeArc} 1 ${num(end[0])} ${num(end[1])} Z" fill="${color}" />`,
     );
   });
   const keyTop = centerY + PIE_RADIUS + 16;

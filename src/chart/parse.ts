@@ -218,6 +218,8 @@ export function parseChartFence(source: string): ChartSpec | undefined {
   if (header === undefined) return undefined;
 
   if (header.kind === "heatmap") {
+    // A heatmap row already holds one value per column, so a series line has no meaning.
+    if (header.seriesNames.length > 0) return undefined;
     const heatmap = readHeatmap(header.dataLines);
     if (heatmap === undefined) return undefined;
     return {
@@ -230,6 +232,8 @@ export function parseChartFence(source: string): ChartSpec | undefined {
   }
 
   if (header.seriesNames.length > 0) {
+    // A pie is one whole, so several values per row have no drawing.
+    if (header.kind === "pie" && header.seriesNames.length > 1) return undefined;
     const grouped = readSeries(header.dataLines, header.seriesNames);
     if (grouped === undefined) return undefined;
     return {

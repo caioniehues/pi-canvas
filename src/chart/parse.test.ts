@@ -145,6 +145,19 @@ Tue 8 5`),
   });
 });
 
+describe("a chart fence whose lines disagree", () => {
+  it("is invalid when a heatmap names series", () => {
+    expect(parseChartFence("type: heatmap\nseries: A\nMon 1 2")).toBeUndefined();
+  });
+
+  it("is invalid when a pie names more than one series", () => {
+    expect(parseChartFence("type: pie\nseries: A, B\nRead 60 20")).toBeUndefined();
+    expect(parseChartFence("type: pie\nseries: Share\nRead 60")).toMatchObject({
+      labels: ["Read"],
+    });
+  });
+});
+
 describe("a pie chart fence", () => {
   it("reads one slice value per row", () => {
     expect(parseChartFence("type: pie\nRead 60\nWrite 40")).toEqual({
