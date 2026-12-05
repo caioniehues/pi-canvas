@@ -145,6 +145,8 @@ export function fakePi(
     readonly cwd?: string;
     readonly expanded?: () => boolean;
     readonly settings?: PiSettings;
+    /** The theme the session reports, or undefined for a pi with no theme. */
+    readonly theme?: unknown;
   } = {},
 ): Loaded {
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
@@ -156,6 +158,7 @@ export function fakePi(
         if (type === "warning") warnings.push(message);
       },
       getToolsExpanded: options.expanded ?? (() => false),
+      theme: options.theme,
     },
   };
   const api = {

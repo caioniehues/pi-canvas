@@ -2,11 +2,17 @@
  * The figure hook: an assistant text block in, the Markdown runs and Figures to draw out.
  *
  * A closed `svg` fence becomes a picture when the terminal draws pictures and the rasterizer accepts it. A Markdown
- * image whose target is a file on this machine becomes a picture the same way. Everywhere else the reply stays the
- * Markdown pi draws, and a refused figure adds one line that says why.
+ * image whose target is a file on this machine becomes a picture the same way, and so does a closed `chart` fence. A
+ * terminal without pictures shows a Chart fence as a Unicode chart. Everywhere else the reply stays the Markdown pi
+ * draws, a refused figure adds one line that says why, and an invalid or unfinished Chart fence stays exactly as it is.
  */
-import type { FigureInternals } from "./internals.ts";
+import { DARK_PALETTE, type ChartPalette } from "../chart/palette.ts";
+import { parseChartFence } from "../chart/parse.ts";
+import type { ChartSpec } from "../chart/spec.ts";
+import { chartSvg } from "../chart/svg.ts";
+import { chartText } from "../chart/unicode.ts";
 import { splitFences } from "./fences.ts";
+import type { FigureInternals } from "./internals.ts";
 import { formatBytes, loadLocalImage, type LocalImage } from "./local-image.ts";
 import type { FiguresHook, Segment } from "./patch.ts";
 import { type RasterOptions, rasterizeSvg } from "./raster.ts";
@@ -37,6 +43,39 @@ function rasterOptions(internals: FigureInternals): RasterOptions {
 /** The reason a fence did not become a picture, as one line of Markdown. */
 function explanation(error: string): string {
   return `\`svg: ${error.replaceAll("`", "'")}\``;
+}
+
+/**
+ * A code span that survives Markdown: a backtick run longer than any inside the line, and one space of padding when
+ * the line starts or ends with a character Markdown would trim.
+ */
+function codeSpan(line: string): string {
+  const content = line === "" ? "\u00a0" : line;
+  const longest = Math.max(0, ...Array.from(content.matchAll(/`+/gu), (match) => match[0].length));
+  const fence = "`".repeat(longest + 1);
+  const padding = /^[` ]|[` ]$/u.test(content) ? " " : "";
+  return `${fence}${padding}${content}${padding}${fence}`;
+}
+
+/** The Unicode chart of a spec as Markdown: one code span per line, each ending in a hard line break. */
+function chartMarkdown(spec: ChartSpec): string | undefined {
+  const lines = chartText(spec, MAX_COLUMNS);
+  if (lines.length === 0) return undefined;
+  return lines.map((line) => `${codeSpan(line)}  `).join("\n");
+}
+
+/** A Figure of one PNG. */
+function figure(data: string, key: string, source: string, internals: FigureInternals): Segment {
+  return {
+    kind: "figure",
+    key,
+    source,
+    create: () =>
+      new internals.Image(data, "image/png", IMAGE_THEME, {
+        maxWidthCells: MAX_COLUMNS,
+        maxHeightCells: MAX_ROWS,
+      }),
+  };
 }
 
 /** The reason an image did not become a picture, as one line of Markdown. */
@@ -128,6 +167,7 @@ export function makeHook(
   internals: FigureInternals,
   cwd: () => string,
   showImages: () => boolean,
+  palette: () => ChartPalette = () => DARK_PALETTE,
 ): FiguresHook {
   return {
     segments(text: string): readonly Segment[] {
@@ -149,7 +189,29 @@ export function makeHook(
           }
           continue;
         }
-        if (!block.closed || block.info.toLowerCase() !== "svg" || !pictures) {
+        const language = block.info.trim().toLowerCase();
+        if (!block.closed || (language !== "svg" && language !== "chart")) {
+          segments.push({ kind: "markdown", text: block.fence });
+          continue;
+        }
+        if (language === "chart") {
+          const spec = parseChartFence(block.source);
+          if (spec === undefined) {
+            // Invalid: it never hides content, so the fence stays exactly as pi draws it.
+            segments.push({ kind: "markdown", text: block.fence });
+            continue;
+          }
+          const svg = pictures ? chartSvg(spec, palette()) : undefined;
+          const raster = svg === undefined ? undefined : rasterizeSvg(svg, options);
+          if (svg === undefined || raster === undefined || !raster.ok) {
+            // No pictures, or a picture the rasterizer refused: the Unicode chart still shows the data.
+            segments.push({ kind: "markdown", text: chartMarkdown(spec) ?? block.fence });
+            continue;
+          }
+          segments.push(figure(raster.base64, svg, block.fence, internals));
+          continue;
+        }
+        if (!pictures) {
           segments.push({ kind: "markdown", text: block.fence });
           continue;
         }
@@ -159,17 +221,7 @@ export function makeHook(
           segments.push({ kind: "markdown", text: explanation(raster.error) });
           continue;
         }
-        const data = raster.base64;
-        segments.push({
-          kind: "figure",
-          key: block.source,
-          source: block.fence,
-          create: () =>
-            new internals.Image(data, "image/png", IMAGE_THEME, {
-              maxWidthCells: MAX_COLUMNS,
-              maxHeightCells: MAX_ROWS,
-            }),
-        });
+        segments.push(figure(raster.base64, block.source, block.fence, internals));
       }
       return segments;
     },
