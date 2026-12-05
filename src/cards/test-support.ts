@@ -4,13 +4,13 @@
  * user would see.
  */
 import { stripVTControlCharacters } from "node:util";
-import type {
-  ExtensionAPI,
-  Theme,
-  ToolRendererResolver,
-  ToolRenderers,
+import {
+  type ExtensionAPI,
+  initTheme,
+  type Theme,
+  type ToolRendererResolver,
+  type ToolRenderers,
 } from "@earendil-works/pi-coding-agent";
-import { initTheme } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import { makeCards } from "../../cards.ts";
 
