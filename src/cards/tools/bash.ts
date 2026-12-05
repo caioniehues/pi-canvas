@@ -3,6 +3,7 @@
 import type { CardBuilder } from "../card.ts";
 import type { FrameSection } from "../frame.ts";
 import { formatDuration } from "../format.ts";
+import { formatOutputPane, splitTerminalLines } from "../output-pane.ts";
 import { TEXT } from "../symbols.ts";
 import { lines, numberArg, resultText, stringArg } from "./common.ts";
 
@@ -61,11 +62,33 @@ export const bashCard: CardBuilder = (input) => {
   const timeout = numberArg(input.args, "timeout");
   const text = resultText(input.result);
   const outcome = text === undefined ? undefined : parseBashOutput(text);
+  const output = outcome?.output.trimEnd() ?? "";
 
   const commandLines = lines(command || " ").map(
     (line, index) => `${theme.fg("dim", index === 0 ? "$" : " ")} ${theme.fg("text", line)}`,
   );
   const sections: FrameSection[] = [{ lines: commandLines }];
+  if (output) {
+    const pane = formatOutputPane(
+      {
+        lines: splitTerminalLines(output),
+        expanded: input.expanded,
+        collapsedMaxLines: BASH_PREVIEW_LINES,
+        edge: "tail",
+        styleLine: (line) => theme.fg(input.isError ? "error" : "toolOutput", line),
+        expandHint: input.expandHint,
+      },
+      theme,
+    );
+    sections.push({ label: theme.fg("dim", "Output"), lines: pane.lines });
+  } else if (outcome && !input.isPartial) {
+    sections.push({ lines: [theme.fg("dim", "(no output)")] });
+  }
+  if (outcome?.truncated) {
+    sections.push({
+      lines: [theme.fg("warning", `${outcome.truncated}. Full output: ${outcome.fullOutputPath}`)],
+    });
+  }
 
   const facts: string[] = [];
   if (input.elapsedMs !== undefined) facts.push(`Wall: ${formatDuration(input.elapsedMs)}`);

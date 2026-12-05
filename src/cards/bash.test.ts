@@ -13,6 +13,21 @@ function running(args: unknown, partial?: string): Row {
   return row;
 }
 
+function settled(
+  args: unknown,
+  output: string,
+  options: { isError?: boolean; durationMs?: number } = {},
+): Row {
+  const row = newRow(args);
+  row.argsComplete = true;
+  row.executionStarted = true;
+  row.isPartial = false;
+  row.isError = options.isError ?? false;
+  row.durationMs = options.durationMs;
+  row.result = { content: [text(output)] };
+  return row;
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(0);
@@ -55,5 +70,22 @@ describe("bash card", () => {
     const settledInvalidations = row.invalidations;
     vi.advanceTimersByTime(1_000);
     expect(row.invalidations).toBe(settledInvalidations);
+  });
+
+  it("keeps the last 10 output rows, and every row once expanded", () => {
+    const output = Array.from({ length: 30 }, (_, index) => `line ${index + 1}`).join("\n");
+    const row = settled({ command: "make", timeout: 120 }, output, { durationMs: 600 });
+    const collapsed = plain(draw(bash, row, 80));
+
+    expect(collapsed).toContain("├─── Output ─");
+    expect(collapsed).toContain("… (20 earlier lines, showing 10 of 30) (ctrl+o to expand)");
+    expect(collapsed).toContain("line 30");
+    expect(collapsed).not.toContain("line 20");
+    expect(collapsed.split("\n").at(-1)).toContain("Wall: 0.60s · Timeout: 120s");
+
+    row.expanded = true;
+    const expanded = plain(draw(bash, row, 80));
+    for (const number of [1, 15, 30]) expect(expanded).toContain(`line ${number}`);
+    expect(expanded).not.toContain("earlier lines");
   });
 });
