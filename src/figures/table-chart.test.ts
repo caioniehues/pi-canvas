@@ -12,12 +12,14 @@ import {
   kitty,
   noImages,
   pictureLines,
+  pictures,
   plain,
   prepareTheme,
   renderReply,
   reply,
   setExpanded,
 } from "../test-support.ts";
+import { countOpaquePixels } from "./png-probe.ts";
 
 const TABLE = [
   "| Day | Requests |",
@@ -121,13 +123,13 @@ describe("where the Table chart sits", () => {
     const drawn = plain(lines);
     const at = (text: string, from = 0) =>
       drawn.findIndex((line, index) => index >= from && line.includes(text));
-    const pictures = lines.flatMap((line, index) =>
+    const atPicture = lines.flatMap((line, index) =>
       pictureLines([line]).length > 0 ? [index] : [],
     );
-    expect(at("Requests")).toBeLessThan(pictures[0] ?? 0);
-    expect(at("calm")).toBeGreaterThan(pictures[0] ?? 0);
-    expect(at("calm")).toBeLessThan(pictures[1] ?? 0);
-    expect(at("Done.")).toBeGreaterThan(pictures[1] ?? 0);
+    expect(at("Requests")).toBeLessThan(atPicture[0] ?? 0);
+    expect(at("calm")).toBeGreaterThan(atPicture[0] ?? 0);
+    expect(at("calm")).toBeLessThan(atPicture[1] ?? 0);
+    expect(at("Done.")).toBeGreaterThan(atPicture[1] ?? 0);
   });
 
   it("shows the table below the picture when the reply is expanded", () => {
@@ -150,5 +152,25 @@ describe("where the Table chart sits", () => {
     expect(picture).toBeGreaterThan(-1);
     expect(sources).toHaveLength(2);
     expect(sources[1]).toBeGreaterThan(picture);
+  });
+});
+
+describe("the picture of a Table chart", () => {
+  it("draws the chart, not an empty canvas", () => {
+    kitty();
+    install();
+    const [picture] = pictures(renderReply(reply(TABLE), 100));
+    expect(picture).toBeDefined();
+    expect(countOpaquePixels(picture?.base64 ?? "")).toBeGreaterThan(1000);
+  });
+
+  it("draws a table inside a code fence as code", () => {
+    kitty();
+    install();
+    const fenced = ["```md", TABLE, "```"].join("\n");
+    const lines = renderReply(reply(`Here:\n\n${fenced}\n\nDone.`), 100);
+    expect(pictureLines(lines)).toHaveLength(0);
+    expect(plain(lines).join("\n")).toContain("```md");
+    expect(plain(lines).join("\n")).toContain("| Wed | 41 |");
   });
 });
