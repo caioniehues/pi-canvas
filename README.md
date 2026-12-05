@@ -41,10 +41,12 @@ the bottom border.
 - Once it settles, the last 10 output rows stay, and the bottom border holds the wall time, the timeout and the exit
   code. A failed command draws a red border, an aborted one a yellow border.
 - `ctrl+o` (or a click in fullscreen mode) expands the card to the full output.
-- A tool that canvas has no card for keeps the drawing pi or another extension gives it.
+- `mcp__*` tools and any tool that nothing else draws get a Generic card: the arguments inline in the top border,
+  and the result as a JSON tree or a four-line preview that `ctrl+o` expands.
+- A tool that pi or another extension draws keeps its drawing, so canvas never hides a card another package draws.
 
 Cards take their colors from the pi theme and their padding from the `outputPad` setting. `read`, `edit`, `write`,
-`grep`, `find`, `ls`, codemode and the generic card are the next tickets.
+`grep`, `find`, `ls` and the codemode card are the next tickets.
 
 ## Load it
 
