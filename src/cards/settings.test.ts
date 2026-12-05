@@ -71,11 +71,13 @@ describe("cards.icons", () => {
     expect(nerd).toContain("\uf00c");
     expect(nerd).not.toContain("✔");
 
-    const ascii = plain(
-      draw(loadCards({ canvas: { cards: { icons: "ascii" } } }).card("bash"), bash()),
-    );
-    expect(ascii).toContain("[+]");
-    expect(ascii).not.toMatch(/[^\x20-\x7e\n]/);
+    const ascii = loadCards({ canvas: { cards: { icons: "ascii" } } });
+    const drawn = plain(draw(ascii.card("bash"), bash()));
+    expect(drawn).toContain("[+]");
+    expect(drawn).not.toMatch(/[^\x20-\x7e\n]/);
+    const generic = ascii.renderer("plain_tool", () => undefined);
+    if (generic === undefined) throw new Error("plain_tool resolved to no card");
+    expect(plain(draw(generic, settled({ a: 1 }, '{"a":1}')))).not.toMatch(/[^\x20-\x7e\n]/);
   });
 });
 

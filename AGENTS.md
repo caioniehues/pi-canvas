@@ -30,4 +30,5 @@ Before you touch a pi internal (a patch target, the image API, tool-call events)
   private helpers. `src/test-support.ts` holds the seam A harness: a real pi `AssistantMessageComponent` with the
   capability forced, a command registry for `/canvas`, and an agent directory of its own on every `fakePi()` call, so
   no test reads the user's `canvas.json`. `src/cards/test-support.ts` holds the seam B harness: the renderer
-  `registerToolRenderer` resolves, driven with a row's arguments, result and lifecycle flags.
+  `registerToolRenderer` resolves, driven with a row's arguments, result and lifecycle flags, and an agent directory
+  of its own on every `loadCards()` call.

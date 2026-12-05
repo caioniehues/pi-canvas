@@ -1,7 +1,8 @@
 /**
  * The test harness for seam B: the tool renderer that `registerToolRenderer` resolves, driven the way pi's tool row
  * drives it. A test gives a row its arguments, its result and its lifecycle flags, renders it, and reads the lines a
- * user would see.
+ * user would see. Every `loadCards()` call owns a throwaway agent directory, so no test reads the user's
+ * `canvas.json`.
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
