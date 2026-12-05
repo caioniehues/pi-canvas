@@ -18,6 +18,7 @@ import {
   prepareTheme,
   renderReply,
   reply,
+  rowsBelowPicture,
   setExpanded,
 } from "../test-support.ts";
 
@@ -110,6 +111,15 @@ describe("a table of numbers in an assistant reply", () => {
     const plainTable = "| Day | Note |\n| --- | --- |\n| Mon | calm |\n| Tue | busy |";
     const { pi, canvas } = piDrawingAndCanvasDrawing(`Here:\n\n${plainTable}\n\nDone.`);
     expect(canvas).toEqual(pi);
+  });
+});
+
+describe("the spacing around a Table chart", () => {
+  it("keeps the blank line pi draws between the chart and the text after it", () => {
+    kitty();
+    install();
+    const lines = renderReply(reply(`Here:\n\n${TABLE}\n\nDone after the chart.`), 100);
+    expect(rowsBelowPicture(lines).slice(0, 2)).toEqual(["", "Done after the chart."]);
   });
 });
 

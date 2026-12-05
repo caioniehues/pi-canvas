@@ -13,6 +13,7 @@ import {
   prepareTheme,
   renderReply,
   reply,
+  rowsBelowPicture,
 } from "../test-support.ts";
 
 const BLUE =
@@ -127,6 +128,14 @@ describe("the size of a picture", () => {
     const source = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="2000"><rect width="100" height="2000" fill="#3355ff"/></svg>`;
     const [picture] = pictures(renderReply(reply(`\`\`\`svg\n${source}\n\`\`\``), 200));
     expect(control(picture?.controls ?? "", "r")).toBeLessThanOrEqual(30);
+  });
+
+  it("keeps the blank line pi draws between the picture and the text after it", () => {
+    kitty();
+    install();
+    const drawn = `A diagram:\n\n\`\`\`svg\n${BLUE}\n\`\`\`\n\nDone.`;
+    const lines = renderReply(reply(drawn), 100);
+    expect(rowsBelowPicture(lines).slice(0, 2)).toEqual(["", "Done."]);
   });
 
   it("is drawn again at the new size when the width changes", () => {

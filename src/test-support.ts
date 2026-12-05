@@ -230,6 +230,16 @@ export function control(controls: string, name: string): number | undefined {
   return match?.[1] === undefined ? undefined : Number.parseInt(match[1], 10);
 }
 
+/**
+ * What a reply shows directly below a picture: its rows follow the Kitty sequence, which reserves the picture's
+ * height, and the rows there are trimmed so a test reads the spacing and the text, not the padding.
+ */
+export function rowsBelowPicture(lines: readonly string[]): string[] {
+  const at = lines.findIndex((line) => pictureLines([line]).length > 0);
+  const rows = control(pictures(lines)[0]?.controls ?? "", "r") ?? 0;
+  return at < 0 ? [] : lines.slice(at + rows).map((line) => (plain([line])[0] ?? "").trim());
+}
+
 /** pi's duck-typed expansion call, as `InteractiveMode.setToolsExpanded` makes it on each chat child. */
 export function setExpanded(component: object, expanded: boolean): void {
   (component as { setExpanded(expanded: boolean): void }).setExpanded(expanded);

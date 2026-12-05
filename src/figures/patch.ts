@@ -240,6 +240,16 @@ function draw(
     }
   }
   if (leadingAt === children.length) addLeading();
+  // pi trims the blank lines at the start of a text block, so the run after a Figure would start on the picture's
+  // last row. One Spacer restores the blank line pi draws between the picture and the text below it.
+  const gates = new Set<Component>(slots.map((figure) => figure.gate));
+  for (let index = out.length - 2; index >= 0; index--) {
+    const child = out[index];
+    if (child === undefined || !gates.has(child)) continue;
+    if (!(out[index + 1] instanceof internals.Spacer)) {
+      out.splice(index + 1, 0, new internals.Spacer(1));
+    }
+  }
   container.children = out;
 }
 
