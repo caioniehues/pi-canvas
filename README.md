@@ -25,15 +25,30 @@ A closed `svg` fence in an assistant reply becomes a picture:
 - No SVG source loads anything: external `href`s and `<foreignObject>` are dropped before drawing.
 - Text draws with the system fonts plus a bundled fallback font.
 
-Chart fences, table charts, local images and cards are the next tickets.
+Chart fences, table charts and local images are the next tickets.
+
+## Cards
+
+Each tool call is drawn as a card for oh-my-pi: the call in the top border, the result in the body, and its facts in
+the bottom border.
+
+- While a `bash` call runs, the border is the accent color, a spinner turns and a timer counts.
+- Once it settles, the last 10 output rows stay, and the bottom border holds the wall time, the timeout and the exit
+  code. A failed command draws a red border, an aborted one a yellow border.
+- `ctrl+o` (or a click in fullscreen mode) expands the card to the full output.
+- A tool that canvas has no card for keeps the drawing pi or another extension gives it.
+
+Cards take their colors from the pi theme and their padding from the `outputPad` setting. `read`, `edit`, `write`,
+`grep`, `find`, `ls`, codemode and the generic card are the next tickets.
 
 ## Load it
 
 ```sh
-pi -e ./figures.ts
+pi -e ./figures.ts -e ./cards.ts
 ```
 
-Or add the checkout to `packages` in `~/.pi/agent/settings.json`.
+Or add the checkout to `packages` in `~/.pi/agent/settings.json`. Both extensions live in this one package and can be
+loaded on their own.
 
 ## Known limit
 

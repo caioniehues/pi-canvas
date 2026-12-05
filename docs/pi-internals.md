@@ -24,10 +24,14 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 
 ## Tool calls (what cards draw)
 
-- `docs/extensions.md` → `pi.registerToolRenderer(resolver)`: one resolver per extension; `next()` returns what later resolvers or the tool itself would draw.
+- `docs/extensions.md` → `pi.registerToolRenderer(resolver)`: one resolver per extension; `next()` returns what later resolvers or the tool itself would draw. A tool with no renderers of its own and no other resolver yields `undefined`.
+- `modes/interactive/interactive-mode.js:1883` resolves a tool's renderers once per row (`getRegisteredToolDefinition`) and hands the result to `ToolExecutionComponent` as the tool definition, so what the resolver returns is what pi draws.
+- `core/extensions/types.d.ts:372`: `ToolRenderContext` carries `state` (one object shared by a row's call and result slots), `lastComponent` (the previous component of the same slot), `invalidate()`, `expanded`, `durationMs`, and `outputPad` (line 402). `renderShell: "self"` (line 494) tells pi to skip its own `Box` padding and background.
+- `core/extensions/types.d.ts:78`: `KeybindingHints` gives `keyText()` and `keyHint()`. `core/keybindings.js:38`: the expand action is `app.tools.expand` (default `ctrl+o`); read it through `context.keyHint("app.tools.expand", "to expand")`, never from an imported copy.
+- `modes/interactive/components/tool-execution.js:76`: `getRenderContext` builds that context, and `:220` calls the call renderer and then the result renderer on every display update. A renderer that throws falls back to pi's own row (`:233`, `:252`).
+- `modes/interactive/components/tool-execution.js:116`: every returned component is wrapped in a `MouseRegion` whose left click calls `setExpanded(!expanded)` (`:120`), so a card expands on click in fullscreen mode without any code of its own. With `renderShell: "self"`, `render()` adds one blank line above the components and gives the row no background or padding.
 - `core/nested-tool-calls.js`: a codemode script's nested calls emit `tool_execution_*` events with `parentToolCallId` (lines 116, 144, 163). `NestedCallRecorder` (line 27) caps the record at 256 calls (line 17) and marks it incomplete beyond that.
 - `core/agent-session.js:792`: the finished record lands on the tool result message as `nestedCalls`.
-- `core/keybindings.js:38`: the expand action is `app.tools.expand` (default `ctrl+o`). Read it from the keybindings passed into render contexts, not from an imported copy.
 
 ## Neighbours
 
