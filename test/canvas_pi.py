@@ -5,7 +5,7 @@ check's tmux session, for a check about what a user reads. Both read this check'
 `write_settings()` decides what pi's settings say. Run the check files through test/run.sh.
 """
 import json, os, shlex
-from harness import check, finish, start_pi, typed, wait_for  # noqa: F401  (a check file imports only this module)
+from harness import check, finish, send, start_pi, typed, wait_for  # noqa: F401  (a check file imports only this module)
 from capture import Pi
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
