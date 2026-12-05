@@ -18,14 +18,16 @@ A closed `svg` fence in an assistant reply becomes a picture:
 ```
 ````
 
-- The picture is at most the content width or 100 columns wide, at most 30 rows tall, and is drawn again at the new
-  size when the terminal width changes.
+- The picture is at most the content width or 100 columns wide, at most `figures.maxRows` rows tall (30 by default),
+  and is drawn again at the new size when the terminal width changes.
 - A terminal without pictures, a source over 200 KB, a picture over 4 megapixels and an invalid SVG all keep the code
   pi would draw; a refused fence adds one line that says why.
 - No SVG source loads anything: external `href`s and `<foreignObject>` are dropped before drawing.
 - Text draws with the system fonts plus a bundled fallback font.
 - Ctrl+O, pi's own expand key, shows the source below each Figure and hides it again. The source is drawn as pi draws
   code, so it can be read and copied.
+- With pi-fluid loaded, a Figure waits until pi-fluid has shown the text above it, so no picture appears above text
+  that is still hidden; the fence stays code until then. Without pi-fluid, a Figure appears when its fence closes.
 
 A closed `chart` fence becomes a chart, in pi-unicode-charts' format:
 
@@ -110,6 +112,31 @@ the bottom border.
 
 Cards take their colors from the pi theme and their padding from the `outputPad` setting. While cards are on, the
 Prompt hint asks the model to start each codemode script with a `// title` comment, which becomes the card's title.
+
+## Settings
+
+canvas reads `canvas.json` in pi's agent directory: `~/.pi/agent`, or the directory `PI_CODING_AGENT_DIR` (and
+`--agent-dir`) name.
+
+```json
+{
+  "figures": {
+    "enabled": true,
+    "tableCharts": true,
+    "maxRows": 30
+  }
+}
+```
+
+- `figures.enabled` (default `true`): off keeps pi's own drawing of every reply.
+- `figures.tableCharts` (default `true`): off keeps a table of numbers a plain table.
+- `figures.maxRows` (default `30`, a whole number from 1 to 60): the tallest a Figure is drawn.
+
+The cards settings are the next ticket.
+
+`/canvas` opens these settings in pi's settings list; each change is written to the file and the next reply uses it,
+with no restart. A missing file is not a problem: canvas uses the defaults. One invalid value discards the whole file,
+so canvas uses the defaults and shows one warning. A file edited by hand takes effect at the next `/reload`.
 
 ## Load it
 

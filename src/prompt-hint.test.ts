@@ -17,32 +17,33 @@ interface PromptOptions {
 }
 
 let loaded: Loaded | undefined;
-let originalAgentDir: string | undefined;
+/** The directory a test wrote a canvas.json into; every other test gets the harness's own empty one. */
+let agentDir: string | undefined;
 
 beforeEach(() => {
-  originalAgentDir = process.env.PI_CODING_AGENT_DIR;
   // A fresh agent directory per test, so a canvas.json on this machine cannot change what a test reads.
-  process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), "canvas-agent-"));
+  agentDir = undefined;
 });
 
 afterEach(async () => {
   await loaded?.shutdown();
   loaded = undefined;
-  if (originalAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
-  else process.env.PI_CODING_AGENT_DIR = originalAgentDir;
 });
 
-/** Writes canvas.json in the agent directory, as a user would. */
+/** Writes canvas.json in a fresh agent directory, as a user would. */
 function settingsFile(content: unknown): void {
-  const dir = mkdtempSync(join(tmpdir(), "canvas-agent-"));
-  writeFileSync(join(dir, "canvas.json"), JSON.stringify(content));
-  process.env.PI_CODING_AGENT_DIR = dir;
+  agentDir = mkdtempSync(join(tmpdir(), "canvas-agent-"));
+  writeFileSync(join(agentDir, "canvas.json"), JSON.stringify(content));
 }
 
 /** Loads figures into a pi run of the given mode. */
 function load(mode: "tui" | "rpc" | "json" | "print" = "tui", settings?: PiSettings): Loaded {
   kitty();
-  const pi = fakePi({ mode, ...(settings === undefined ? {} : { settings }) });
+  const pi = fakePi({
+    mode,
+    ...(settings === undefined ? {} : { settings }),
+    ...(agentDir === undefined ? {} : { agentDir }),
+  });
   makeFigures()(pi.api);
   loaded = pi;
   return pi;

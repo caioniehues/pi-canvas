@@ -13,6 +13,7 @@ import { findTables, parseTableChart } from "../chart/table.ts";
 import type { ChartSpec } from "../chart/spec.ts";
 import { chartSvg } from "../chart/svg.ts";
 import { chartText } from "../chart/unicode.ts";
+import type { FiguresSettings } from "../settings.ts";
 import { splitFences } from "./fences.ts";
 import type { FigureInternals } from "./internals.ts";
 import { formatBytes, loadLocalImage, type LocalImage } from "./local-image.ts";
@@ -21,8 +22,6 @@ import { type RasterOptions, rasterizeSvg } from "./raster.ts";
 
 /** The widest a Figure may be drawn. */
 const MAX_COLUMNS = 100;
-/** The tallest a Figure may be drawn. */
-const MAX_ROWS = 30;
 
 /** A Figure is a PNG, or an image pi-tui turns into one, so pi's Image never needs its text fallback. */
 const IMAGE_THEME = { fallbackColor: (text: string) => text };
@@ -34,11 +33,11 @@ const IMAGE_LINE =
 const REMOTE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 const HTTP = /^https?:/i;
 
-function rasterOptions(internals: FigureInternals): RasterOptions {
+function rasterOptions(internals: FigureInternals, maxRows: number): RasterOptions {
   const cells = internals.getCellDimensions();
   return {
     maxWidthPx: Math.max(1, Math.round(MAX_COLUMNS * cells.widthPx)),
-    maxHeightPx: Math.max(1, Math.round(MAX_ROWS * cells.heightPx)),
+    maxHeightPx: Math.max(1, Math.round(maxRows * cells.heightPx)),
   };
 }
 
@@ -67,7 +66,13 @@ function chartMarkdown(spec: ChartSpec): string | undefined {
 }
 
 /** A Figure of one PNG. */
-function figure(data: string, key: string, source: string, internals: FigureInternals): Segment {
+function figure(
+  data: string,
+  key: string,
+  source: string,
+  internals: FigureInternals,
+  maxRows: number,
+): Segment {
   return {
     kind: "figure",
     key,
@@ -75,7 +80,7 @@ function figure(data: string, key: string, source: string, internals: FigureInte
     create: () =>
       new internals.Image(data, "image/png", IMAGE_THEME, {
         maxWidthCells: MAX_COLUMNS,
-        maxHeightCells: MAX_ROWS,
+        maxHeightCells: maxRows,
       }),
   };
 }
@@ -138,6 +143,7 @@ function imageSegment(
   cwd: string,
   internals: FigureInternals,
   pictures: boolean,
+  maxRows: number,
 ): Segment {
   if (REMOTE.test(run.target)) {
     // A Figure never fetches: an http(s) image stays a link, and any other scheme stays the Markdown pi draws.
@@ -159,7 +165,7 @@ function imageSegment(
         image.base64,
         image.mimeType,
         IMAGE_THEME,
-        { maxWidthCells: MAX_COLUMNS, maxHeightCells: MAX_ROWS, filename: image.path },
+        { maxWidthCells: MAX_COLUMNS, maxHeightCells: maxRows, filename: image.path },
         { widthPx: image.widthPx, heightPx: image.heightPx },
       ),
   };
@@ -171,6 +177,7 @@ function markdownSegments(
   tableCharts: boolean,
   internals: FigureInternals,
   options: RasterOptions,
+  maxRows: number,
   palette: () => ChartPalette,
 ): readonly Segment[] {
   const tables = tableCharts ? findTables(text) : [];
@@ -186,7 +193,7 @@ function markdownSegments(
     if (!raster.ok) continue;
     // The table stays in the reply; the chart is drawn after the row that ends it.
     segments.push({ kind: "markdown", text: lines.slice(from, table.end + 1).join("\n") });
-    segments.push(figure(raster.base64, svg, table.markdown, internals));
+    segments.push(figure(raster.base64, svg, table.markdown, internals, maxRows));
     from = table.end + 1;
   }
   if (from === 0) return [{ kind: "markdown", text }];
@@ -198,10 +205,14 @@ export function makeHook(
   internals: FigureInternals,
   cwd: () => string,
   showImages: () => boolean,
+  figures: () => FiguresSettings,
   palette: () => ChartPalette = () => DARK_PALETTE,
 ): FiguresHook {
   return {
     segments(text: string, complete: boolean): readonly Segment[] {
+      const settings = figures();
+      // Off: pi draws the block exactly as it always does, so the patch has nothing to add.
+      if (!settings.enabled) return [{ kind: "markdown", text }];
       // Most replies hold neither, and this runs on every streaming update.
       if (
         !text.includes("![") &&
@@ -212,17 +223,26 @@ export function makeHook(
       // pi's own `terminal.showImages` opt-out, which pi applies to tool output only.
       const pictures = Boolean(internals.getCapabilities().images) && showImages();
       // A Table chart is drawn only once the reply is complete, so a growing table never redraws its chart.
-      const tableCharts = complete && pictures;
-      const options = rasterOptions(internals);
+      const tableCharts = complete && pictures && settings.tableCharts;
+      const options = rasterOptions(internals, settings.maxRows);
       const segments: Segment[] = [];
       for (const block of splitFences(text)) {
         if (block.kind === "markdown") {
           for (const run of splitImages(block.text)) {
             if (run.kind === "image") {
-              segments.push(imageSegment(run, cwd(), internals, pictures));
+              segments.push(imageSegment(run, cwd(), internals, pictures, settings.maxRows));
               continue;
             }
-            segments.push(...markdownSegments(run.text, tableCharts, internals, options, palette));
+            segments.push(
+              ...markdownSegments(
+                run.text,
+                tableCharts,
+                internals,
+                options,
+                settings.maxRows,
+                palette,
+              ),
+            );
           }
           continue;
         }
@@ -245,7 +265,7 @@ export function makeHook(
             segments.push({ kind: "markdown", text: chartMarkdown(spec) ?? block.fence });
             continue;
           }
-          segments.push(figure(raster.base64, svg, block.fence, internals));
+          segments.push(figure(raster.base64, svg, block.fence, internals, settings.maxRows));
           continue;
         }
         if (!pictures) {
@@ -258,7 +278,9 @@ export function makeHook(
           segments.push({ kind: "markdown", text: explanation(raster.error) });
           continue;
         }
-        segments.push(figure(raster.base64, block.source, block.fence, internals));
+        segments.push(
+          figure(raster.base64, block.source, block.fence, internals, settings.maxRows),
+        );
       }
       return segments;
     },
