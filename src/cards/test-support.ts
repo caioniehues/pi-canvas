@@ -72,6 +72,8 @@ export interface Loaded {
   agentDir: string;
   /** The warnings the entry showed at session start. */
   warnings: string[];
+  /** Every custom session entry the entry persisted, in order. */
+  appended: readonly { customType: string; data: unknown }[];
   /** Every command name the entry asked pi to register, in order. */
   registeredCommands: readonly string[];
   card(toolName: string): ToolRenderers;
@@ -85,6 +87,8 @@ export interface Loaded {
 export interface LoadOptions {
   readonly agentDir?: string;
   readonly canvas?: unknown;
+  /** The session entries pi hands the load at `session_start`, as a resumed session has them. */
+  readonly entries?: readonly unknown[];
 }
 
 /**
@@ -100,10 +104,14 @@ export function loadCards(options: LoadOptions = {}): Loaded {
   let resolver: ToolRendererResolver | undefined;
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
   const registeredCommands: string[] = [];
+  const appended: { customType: string; data: unknown }[] = [];
   const warnings: string[] = [];
   const ctx = {
     cwd: "/project",
     mode: "tui",
+    sessionManager: {
+      getEntries: () => [...(options.entries ?? [])],
+    },
     ui: {
       notify: (message: string, type?: string) => {
         if (type === "warning") warnings.push(message);
@@ -120,6 +128,9 @@ export function loadCards(options: LoadOptions = {}): Loaded {
     registerCommand: (name: string) => {
       registeredCommands.push(name);
     },
+    appendEntry: (customType: string, data?: unknown) => {
+      appended.push({ customType, data });
+    },
     getActiveTools: () => ["codemode"],
   } as unknown as ExtensionAPI;
   makeCards()(api);
@@ -129,6 +140,7 @@ export function loadCards(options: LoadOptions = {}): Loaded {
     renderer: registered,
     agentDir,
     warnings,
+    appended,
     registeredCommands,
     card: (toolName) => {
       const renderers = registered(toolName, () => undefined);

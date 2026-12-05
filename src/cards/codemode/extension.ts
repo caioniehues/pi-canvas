@@ -4,7 +4,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { CardBuilder } from "../card.ts";
 import { installCodemodeTitles } from "../../prompt-hint.ts";
 import { createCodemodeCard } from "./card.ts";
-import { ChangeLog, readChange } from "./changes.ts";
+import { CHANGES_ENTRY, ChangeLog, readChange } from "./changes.ts";
 import { LiveCalls } from "./live.ts";
 import { lastOutputLine } from "./summarize.ts";
 
@@ -30,9 +30,10 @@ export function createCodemode(pi: ExtensionAPI, cardsOn: () => boolean): CardBu
   const live = new LiveCalls();
   const changes = new ChangeLog();
   installCodemodeTitles(pi, cardsOn);
-  pi.on("session_start", () => {
+  pi.on("session_start", (_event, ctx) => {
     live.clear();
-    changes.clear();
+    // A resumed session keeps the diffs this process never saw: they are in the session file.
+    changes.restore(ctx.sessionManager.getEntries());
   });
   pi.on("tool_execution_start", (event) => {
     if (event.parentToolCallId) {
@@ -49,17 +50,24 @@ export function createCodemode(pi: ExtensionAPI, cardsOn: () => boolean): CardBu
     }
   });
   pi.on("tool_execution_end", (event, ctx) => {
-    if (!event.parentToolCallId) return;
-    const call = live.end(
-      event.parentToolCallId,
-      event.toolCallId,
-      event.isError ? "error" : "ok",
-      event.durationMs,
-      event.isError ? textOf(event.result) : undefined,
-    );
-    if (event.isError) return;
-    const change = readChange(event.toolName, call?.args, event.result, ctx.cwd);
-    if (change !== undefined) changes.record(event.parentToolCallId, event.toolCallId, change);
+    if (event.parentToolCallId) {
+      const call = live.end(
+        event.parentToolCallId,
+        event.toolCallId,
+        event.isError ? "error" : "ok",
+        event.durationMs,
+        event.isError ? textOf(event.result) : undefined,
+      );
+      if (event.isError) return;
+      const change = readChange(event.toolName, call?.args, event.result, ctx.cwd);
+      if (change !== undefined) changes.record(event.parentToolCallId, event.toolCallId, change);
+      return;
+    }
+    // The script itself finished: its record carries the rows, and its change entry keeps the diffs a resumed row draws.
+    if (event.toolName !== CODEMODE_TOOL_NAME) return;
+    live.drop(event.toolCallId);
+    const entry = changes.entry(event.toolCallId);
+    if (entry !== undefined) pi.appendEntry(CHANGES_ENTRY, entry);
   });
   return createCodemodeCard(live, changes);
 }

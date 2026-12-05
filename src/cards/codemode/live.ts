@@ -52,6 +52,11 @@ export class LiveCalls {
     return [...(this.parents.get(parentId)?.values() ?? [])];
   }
 
+  /** Forget one finished script, so its rows come from the call's record from now on. */
+  drop(parentId: string): void {
+    this.parents.delete(parentId);
+  }
+
   /** Forget every script, as a new or resumed session needs. */
   clear(): void {
     this.parents.clear();

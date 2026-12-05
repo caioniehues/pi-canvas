@@ -1,7 +1,10 @@
 // What a codemode script changed on disk, read from its nested edit and write results.
 
 import { resolve } from "node:path";
-import { truncateHead } from "@earendil-works/pi-coding-agent";
+import { type SessionEntry, truncateHead } from "@earendil-works/pi-coding-agent";
+
+/** Session entry type: pi-fast-tui writes the same one, so a session either package saved keeps its diffs. */
+export const CHANGES_ENTRY = "codemode-render-changes";
 
 const MAX_DIFF_LINES = 400;
 const MAX_DIFF_BYTES = 16 * 1024;
@@ -173,6 +176,14 @@ export function mergeChanges(first: FileChange, second: FileChange): FileChange 
   };
 }
 
+/** What one script changed, as its session entry carries it. */
+export interface ScriptChanges {
+  /** The id of the codemode call the script ran in. */
+  toolCallId: string;
+  /** One entry per nested call that changed a file, keyed by the call's id. */
+  changes: Record<string, FileChange>;
+}
+
 /** The changes of each script, keyed by the id of the nested call that made them. */
 export class ChangeLog {
   private readonly scripts = new Map<string, Map<string, FileChange>>();
@@ -190,8 +201,22 @@ export class ChangeLog {
     return this.scripts.get(parentId);
   }
 
-  /** Forget every script, as a new or resumed session needs. */
-  clear(): void {
+  /** What to persist for a finished script, or undefined when it changed nothing. */
+  entry(parentId: string): ScriptChanges | undefined {
+    const changes = this.scripts.get(parentId);
+    return changes === undefined
+      ? undefined
+      : { toolCallId: parentId, changes: Object.fromEntries(changes) };
+  }
+
+  /** Load what a session persisted, for every script of its tree, replacing what this process held. */
+  restore(entries: readonly SessionEntry[]): void {
     this.scripts.clear();
+    for (const entry of entries) {
+      if (entry.type !== "custom" || entry.customType !== CHANGES_ENTRY) continue;
+      const saved = entry.data as ScriptChanges | undefined;
+      if (saved === undefined || typeof saved.toolCallId !== "string") continue;
+      this.scripts.set(saved.toolCallId, new Map(Object.entries(saved.changes)));
+    }
   }
 }

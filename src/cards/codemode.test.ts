@@ -34,8 +34,34 @@ afterEach(() => {
 
 /** A fresh extension load, so the live calls of one test never reach the next. */
 function load(options: LoadOptions = {}) {
-  const { card, emit } = loadCards(options);
-  return { codemode: card("codemode"), emit };
+  const loaded = loadCards(options);
+  return { ...loaded, codemode: loaded.card("codemode") };
+}
+
+/** The change entry pi-fast-tui writes too, so a session written by either package keeps its diffs. */
+const CHANGES_ENTRY = "codemode-render-changes";
+
+/** A file change as the entry carries it, in the format of pi's `renderDiff()`. */
+function change(path: string, added: number, removed: number, diff: string) {
+  return { path, added, removed, diff };
+}
+
+/** The edits the two tests below make to one file, as the in-memory log and the persisted entry carry them. */
+const RETRY_PATH = "/project/src/retry.ts";
+const RETRY_CHANGES = {
+  "call-1/1": change(RETRY_PATH, 1, 1, "+10 const limit = 4000;\n-9 const limit = 2000;"),
+  "call-1/2": change(RETRY_PATH, 1, 0, "+11 const backoff = 2;"),
+};
+
+/** Two consecutive edits to one file, as pi's record keeps them. */
+function retryEdits() {
+  return {
+    calls: [
+      record(1, "edit", { path: RETRY_PATH, edits: [] }, { durationMs: 120 }),
+      record(2, "edit", { path: RETRY_PATH, edits: [] }, { durationMs: 120 }),
+    ],
+    complete: true,
+  };
 }
 
 /** A finished script: pi sends the header as one text block and the output as the next. */
@@ -240,6 +266,90 @@ describe("codemode card", () => {
     expect(drawn).toContain("const backoff = 2;");
     expect(drawn).toContain("+2");
     expect(drawn).toContain("\u22121");
+  });
+
+  it("draws folded edits from the restored change entry alone, with no events", async () => {
+    const { codemode, start } = load({
+      entries: [
+        {
+          type: "custom",
+          id: "entry-1",
+          parentId: null,
+          timestamp: "2026-01-01T00:00:00.000Z",
+          customType: CHANGES_ENTRY,
+          data: { toolCallId: "call-1", changes: RETRY_CHANGES },
+        },
+      ],
+    });
+    // A resumed session: the entry arrives at session_start, and no nested event ever fires.
+    await start();
+    const row = finished("// Raise the retry limits", "", { nestedCalls: retryEdits() });
+    const drawn = plain(draw(codemode, row, 80));
+    const bottom = drawn.split("\n").at(-1) ?? "";
+
+    expect(drawn.match(/src\/retry\.ts/g)).toHaveLength(1);
+    expect(drawn).toContain("2 edits");
+    expect(drawn).toContain("const limit = 4000;");
+    expect(drawn).toContain("const backoff = 2;");
+    expect(bottom).toContain("2 actions");
+    expect(bottom).toContain("1 file");
+    expect(bottom).toContain("+2");
+    expect(bottom).toContain("\u22121");
+  });
+
+  it("persists a finished script's changes, so a later session draws the same rows", async () => {
+    const { emit, appended } = load();
+    const results = [
+      {
+        patch:
+          "--- src/retry.ts\n+++ src/retry.ts\n@@ -9,2 +9,2 @@\n const retries = 3;\n-const limit = 2000;\n+const limit = 4000;",
+      },
+      { diff: "+11 const backoff = 2;" },
+    ];
+    for (const [index, result] of results.entries()) {
+      const id = `call-1/${index + 1}`;
+      await emit("tool_execution_start", {
+        type: "tool_execution_start",
+        toolCallId: id,
+        toolName: "edit",
+        args: { path: RETRY_PATH, edits: [] },
+        parentToolCallId: "call-1",
+      });
+      await emit("tool_execution_end", {
+        type: "tool_execution_end",
+        toolCallId: id,
+        toolName: "edit",
+        result: {
+          content: [text("ok")],
+          details: { path: RETRY_PATH, ...result },
+        },
+        isError: false,
+        durationMs: 120,
+        parentToolCallId: "call-1",
+      });
+    }
+    await emit("tool_execution_end", {
+      type: "tool_execution_end",
+      toolCallId: "call-1",
+      toolName: "codemode",
+      result: { content: [text("done")] },
+      isError: false,
+      durationMs: 300,
+    });
+
+    expect(appended).toHaveLength(1);
+    const entry = appended[0] as {
+      customType: string;
+      data: { toolCallId: string; changes: Record<string, unknown> };
+    };
+    expect(entry.customType).toBe(CHANGES_ENTRY);
+    expect(entry.data.toolCallId).toBe("call-1");
+    expect(Object.keys(entry.data.changes)).toEqual(["call-1/1", "call-1/2"]);
+    expect(entry.data.changes["call-1/2"]).toMatchObject({
+      path: RETRY_PATH,
+      added: 1,
+      removed: 0,
+    });
   });
 
   it("draws a failed nested call and a warning border, and totals the run in the bottom border", async () => {
