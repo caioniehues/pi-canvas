@@ -5,8 +5,8 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 ## The assistant message (what figures patch, ADR 0001)
 
 - `AssistantMessageComponent` is exported from the package root (`index.js:43`), so canvas can reach its prototype without deep imports.
-- `modes/interactive/components/assistant-message.js:82`: `updateContent(message, isStreaming)` clears `contentContainer` and rebuilds it on every update. It reuses `Markdown` components across updates through `markdownSlots` (line 88), keyed by position and kind.
-- The instance fields the patch reads and writes (line numbers in the same file): `contentContainer` (line 11, a `Container` whose `children` is a plain array), `lastMessage` (line 17; `invalidate` at lines 43 and 51 hands it back to `updateContent`, so the patch puts the whole message back there), `isStreaming` (line 20), `markdownTheme` (line 13) and `outputPad` (line 15), which the expanded source below a **Figure** is built with. One text block becomes one unwrapped `Markdown` child; a thinking run is wrapped in a `MouseRegion`, which is how the patch tells them apart. pi builds every Markdown run for the reply itself, options included, so pi's transformers still apply; the patch builds only the source below an expanded **Figure**.
+- `modes/interactive/components/assistant-message.js:82`: `updateContent(message, isStreaming)` clears `contentContainer` and rebuilds it on every update. The flag defaults to `this.isStreaming` (line 19), and the constructor (line 38) and `invalidate` (line 44) call the method without it, so the patch reads the instance flag to know whether a reply is complete: a Table chart waits for it. It reuses `Markdown` components across updates through `markdownSlots` (line 88), keyed by position and kind.
+- The instance fields the patch reads and writes (line numbers in the same file): `contentContainer` (line 11, a `Container` whose `children` is a plain array), `lastMessage` (line 17; `invalidate` at line 44 and `setHideThinkingBlock` at line 51 hand it back to `updateContent`, so the patch puts the whole message back there), `isStreaming` (line 19), `markdownTheme` (line 13) and `outputPad` (line 15), which the expanded source below a **Figure** is built with. One text block becomes one unwrapped `Markdown` child; a thinking run is wrapped in a `MouseRegion`, which is how the patch tells them apart. pi builds every Markdown run for the reply itself, options included, so pi's transformers still apply; the patch builds only the source below an expanded **Figure**.
 - Same file, lines 115–116: each assistant text block becomes one `new Markdown(text, outputPad, 0, markdownTheme, undefined, { transform })`. The transform runs pi's Markdown transformers, including pi-fluid's and pi's own Mermaid transformer.
 - `modes/interactive/interactive-mode.js:3022` creates the streaming component; line 3407 creates components for finished and restored messages. Both pass the same constructor arguments.
 - `new AssistantMessageComponent()` accepts no message, which the Internals check uses to look at an instance without drawing one.
@@ -37,6 +37,14 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 
 - `core/extensions/types.d.ts:247`: `ExtensionContext.cwd` is the session's working directory. Figures take it at `session_start` and resolve a relative image path against it, with `process.cwd()` as the value before that.
 
+## The system prompt (what the Prompt hint edits)
+
+- `core/extensions/types.d.ts:237-242`: `ExtensionContext.mode` is `"tui" | "rpc" | "json" | "print"`; only `"tui"` is interactive. `ctx.hasUI` is also true in RPC mode, so it is not the gate for anything terminal-only.
+- `core/extensions/types.d.ts:748-753`: a `before_agent_start` event carries `systemPromptOptions` as a mutable `NormalizedBuildSystemPromptOptions`; later handlers see in-place changes.
+- `core/system-prompt.js:68-119`: `buildSystemPromptSections` copies `sections`, rejects a name that is not `[a-z][a-z0-9_-]*` (line 7), skips empty content and wraps each custom section in a tag of its own name. That is how `canvas_figures` reaches the model, and what pi diffs into one appended system message.
+- `core/system-prompt.js:125-128`: when `forceSystemPrompt` is set, `buildSystemPromptState` returns that text alone with no sections, so the hint appends to the forced prompt instead.
+- `core/config.js:517`: `getAgentDir()` reads `PI_CODING_AGENT_DIR` on every call (line 495 names the variable), so `canvas.json` follows the run's agent directory, including the e2e harness's throwaway one.
+
 ## Expanding a Figure
 
 - pi 1.8.0 has no expanded flag on an assistant message, and `AssistantMessageComponent` has no `setExpanded`. The expand key runs `toggleToolOutputExpansion` → `setToolsExpanded` (`modes/interactive/interactive-mode.js:3969` and `:3972`), which calls `setExpanded(expanded)` on every chat child that passes `isExpandable` (line 105: the object has a `setExpanded` function). The key itself is bound by pi at line 2638 (`app.tools.expand`), so canvas adds `setExpanded` to the patched prototype and never reads a key.
@@ -46,6 +54,8 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 ## Tool calls (what cards draw)
 
 - `docs/extensions.md` → `pi.registerToolRenderer(resolver)`: one resolver per extension; `next()` returns what later resolvers or the tool itself would draw. A tool with no renderers of its own and no other resolver yields `undefined`.
+- `core/tools/renderers/index.js:35`: `withBuiltInRenderers` is the end of the chain. It returns pi's built-in renderers for a built-in name, the tool definition when the tool is registered, and `undefined` when neither exists. That `undefined` is the gap the **Generic card** fills, and it is also what a resumed session gets for a tool whose server or extension has not loaded.
+- `extensions/mcp/index.js:277`: pi's MCP extension registers its own resolver, `next() ?? createMcpToolRenderers(...)` for `mcp__<server>__<tool>`. `next()` therefore never reports "nothing draws this" for an MCP tool, and a resolver that wants the **Generic card** must claim the `mcp__` prefix itself. `extensions/mcp/tools.js:103` is that one-line renderer; it shows five preview lines and is the drawing the Generic card replaces.
 - `modes/interactive/interactive-mode.js:1883` resolves a tool's renderers once per row (`getRegisteredToolDefinition`) and hands the result to `ToolExecutionComponent` as the tool definition, so what the resolver returns is what pi draws.
 - `core/extensions/types.d.ts:372`: `ToolRenderContext` carries `state` (one object shared by a row's call and result slots), `lastComponent` (the previous component of the same slot), `invalidate()`, `expanded`, `durationMs`, and `outputPad` (line 402). `renderShell: "self"` (line 494) tells pi to skip its own `Box` padding and background.
 - `core/extensions/types.d.ts:78`: `KeybindingHints` gives `keyText()` and `keyHint()`. `core/keybindings.js:38`: the expand action is `app.tools.expand` (default `ctrl+o`); read it through `context.keyHint("app.tools.expand", "to expand")`, never from an imported copy.
@@ -54,6 +64,13 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 - `modes/interactive/interactive-mode.js:3969`: the expand key runs `toggleToolOutputExpansion` → `setToolsExpanded` → `setExpanded` on every tool row (`:3972`), and a row created later gets the current value at `:3041`. A card therefore only has to read `context.expanded`.
 - `core/nested-tool-calls.js`: a codemode script's nested calls emit `tool_execution_*` events with `parentToolCallId` (lines 116, 144, 163). `NestedCallRecorder` (line 27) caps the record at 256 calls (line 17) and marks it incomplete beyond that.
 - `core/agent-session.js:792`: the finished record lands on the tool result message as `nestedCalls`.
+
+## What the built-in tool cards read
+
+- `index.d.ts:37` exports `renderDiff`, and `index.d.ts:38` exports `highlightCode`, `getLanguageFromPath` and `initTheme`. `renderDiff` (`modes/interactive/components/diff.js:11`) and `highlightCode` (`modes/interactive/theme/theme.js:757`) paint from pi's global theme proxy (`theme.js:507`), which throws until pi called `initTheme()`; the cards' highlight helper catches that and draws plain rows. `getLanguageFromPath` (`theme.js:805`) maps a file name to a grammar name and needs no theme.
+- `core/tools/edit.js:136` returns `details` as `EditDiff` (`core/tools/edit-diff.d.ts`): `{ diff, patch, firstChangedLine }`, where `diff` is the display diff `renderDiff` takes (context rows carry a line number, changed rows a sign).
+- The notices a card splits off the bottom of a result, through `splitNotice` in `src/cards/tools/common.ts`: read appends `[Showing lines 9-10 of 40. Use offset=11 to continue.]` and `[N more lines in file. ...]` (`core/tools/read.js:259-270`); grep `[N matches limit reached. Use limit=...]` (`core/tools/grep.js:235`); find `[N results limit reached ...]` (`core/tools/find.js:107,275`); ls `[N entries limit reached. Use limit=...]` (`core/tools/ls.js:99`). Each tool also appends a `[<size> limit reached]` notice for the byte cap.
+- `core/tools/grep.js:157`: grep prints a match as `path:12: text` and a context row as `path-12- text`, which is what `parseGrep` splits. read, find and ls print one plain line per result.
 
 ## Neighbours
 

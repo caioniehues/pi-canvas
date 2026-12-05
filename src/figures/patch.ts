@@ -27,7 +27,8 @@ export type Segment =
 
 /** The drawing bound by one extension load. */
 export interface FiguresHook {
-  segments(text: string): readonly Segment[];
+  /** `complete` is false while the reply still streams, which holds back a Table chart. */
+  segments(text: string, complete: boolean): readonly Segment[];
 }
 
 const SLOT = Symbol.for("pi-canvas.figures");
@@ -84,6 +85,7 @@ function expandedNow(): boolean {
 interface AssistantInstance {
   contentContainer?: { children?: Component[] };
   lastMessage?: unknown;
+  isStreaming?: boolean;
   markdownTheme?: MarkdownTheme;
   outputPad?: number;
   updateContent?: UpdateContent;
@@ -120,7 +122,7 @@ const figureSlots = new WeakMap<object, FigureSlot[]>();
  * Cuts the reply's text blocks down to their Markdown runs. Each Figure records the run it follows, counted across the
  * whole message, because that is the order in which pi adds the Markdown children.
  */
-function plan(message: unknown, hook: FiguresHook): Plan | undefined {
+function plan(message: unknown, hook: FiguresHook, complete: boolean): Plan | undefined {
   const content = (message as { content?: readonly unknown[] } | undefined)?.content;
   if (!Array.isArray(content)) return undefined;
   const blocks: unknown[] = [];
@@ -133,7 +135,7 @@ function plan(message: unknown, hook: FiguresHook): Plan | undefined {
       blocks.push(block);
       continue;
     }
-    for (const segment of hook.segments(text.text)) {
+    for (const segment of hook.segments(text.text, complete)) {
       if (segment.kind === "figure") {
         figures.push({
           after: runs,
@@ -246,7 +248,9 @@ export function installFiguresPatch(internals: FigureInternals): boolean {
   if (state.patch === original) return true;
   const patched: UpdateContent = function (this: AssistantInstance, message, isStreaming) {
     const hook = state.hook;
-    const planned = hook === undefined ? undefined : plan(message, hook);
+    // pi keeps its own streaming flag when the caller names none, as the constructor and invalidate do.
+    const complete = !(isStreaming ?? this.isStreaming === true);
+    const planned = hook === undefined ? undefined : plan(message, hook, complete);
     if (planned === undefined) return original.call(this, message, isStreaming);
     const result = original.call(this, planned.message, isStreaming);
     // pi hands the message back on invalidate and on a width change, so it must keep the whole reply.

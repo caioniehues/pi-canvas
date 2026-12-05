@@ -132,6 +132,8 @@ export interface Loaded {
   readonly warnings: string[];
   shutdown(): Promise<void>;
   start(): Promise<void>;
+  /** Fires one pi event with the event a run of that kind carries. */
+  emit(name: string, event: unknown): Promise<void>;
 }
 
 /** The part of pi's settings that canvas reads. */
@@ -147,12 +149,15 @@ export function fakePi(
     readonly settings?: PiSettings;
     /** The theme the session reports, or undefined for a pi with no theme. */
     readonly theme?: unknown;
+    /** The run mode pi reports, interactive unless a test says otherwise. */
+    readonly mode?: "tui" | "rpc" | "json" | "print";
   } = {},
 ): Loaded {
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
   const warnings: string[] = [];
   const ctx = {
     cwd: options.cwd ?? process.cwd(),
+    mode: options.mode ?? "tui",
     ui: {
       notify: (message: string, type?: string) => {
         if (type === "warning") warnings.push(message);
@@ -167,13 +172,14 @@ export function fakePi(
     },
     getSettings: () => options.settings ?? {},
   } as unknown as ExtensionAPI;
-  const run = async (name: string) => {
-    for (const handler of handlers.get(name) ?? []) await handler({}, ctx);
+  const run = async (name: string, event: unknown = {}) => {
+    for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
   };
   return {
     api,
     warnings,
     shutdown: () => run("session_shutdown"),
     start: () => run("session_start"),
+    emit: (name, event) => run(name, event),
   };
 }

@@ -63,7 +63,27 @@ A Markdown image whose target is a file on this machine is drawn as a picture to
 - A remote image is never fetched: an `http(s)` one stays a link.
 - A terminal without pictures shows a one-line label with the file's name, size and dimensions.
 
-Table charts are the next tickets.
+A Markdown table whose first column holds labels and whose other columns hold numbers gets a chart after it, once the
+reply is complete:
+
+```md
+| Day | Requests |
+| --- | -------- |
+| Mon | 12       |
+| Tue | 30       |
+| Wed | 41       |
+```
+
+- A table qualifies when its first column holds labels, at least one other column holds a number in 80% of its cells,
+  and it has 2 to 40 rows. A cell may carry the unit `ms`, `%`, `$` or `k`.
+- Labels in order (ISO dates, years, rising numbers) draw a line chart; other labels draw grouped bars.
+- A column that holds no numbers is left out, and the table itself stays in the reply.
+- The chart is added only when the reply is complete, so a growing table never redraws its chart.
+- A terminal without pictures keeps the plain table.
+
+In an interactive session whose terminal draws pictures, canvas adds one short section to the system prompt (at most
+100 tokens, counted by `gpt-tokenizer`) that names these figures and the `chart` types, so the model writes them without
+being asked. Print mode, RPC mode and a terminal without pictures get no hint and pay no tokens for it.
 
 ## Cards
 
@@ -73,11 +93,20 @@ the bottom border.
 - While a `bash` call runs, the border is the accent color, a spinner turns and a timer counts.
 - Once it settles, the last 10 output rows stay, and the bottom border holds the wall time, the timeout and the exit
   code. A failed command draws a red border, an aborted one a yellow border.
+- `read` is one line naming the range while it runs, then the lines numbered from the offset, with pi's
+  continuation notice in the bottom border.
+- `edit` previews the diff from the arguments while they stream, then draws pi's diff with `+added/-removed` in the
+  header.
+- `write` shows the file, its line count and the start of its content, highlighted by the file's language.
+- `grep`, `find` and `ls` draw one header line with the counts and the results as a tree; grep groups its matches
+  under the file names.
 - `ctrl+o` (or a click in fullscreen mode) expands the card to the full output.
-- A tool that canvas has no card for keeps the drawing pi or another extension gives it.
+- `mcp__*` tools and any tool that nothing else draws get a Generic card: the arguments inline in the top border,
+  and the result as a JSON tree or a four-line preview that `ctrl+o` expands.
+- A tool that pi or another extension draws keeps its drawing, so canvas never hides a card another package draws.
 
-Cards take their colors from the pi theme and their padding from the `outputPad` setting. `read`, `edit`, `write`,
-`grep`, `find`, `ls`, codemode and the generic card are the next tickets.
+Cards take their colors from the pi theme and their padding from the `outputPad` setting. The codemode card is the
+next ticket.
 
 ## Load it
 
