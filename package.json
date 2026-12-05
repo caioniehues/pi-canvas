@@ -44,7 +44,8 @@
   },
   "pi": {
     "extensions": [
-      "./figures.ts"
+      "./figures.ts",
+      "./cards.ts"
     ]
   }
 }

@@ -1,0 +1,150 @@
+/**
+ * The test harness for seam B: the tool renderer that `registerToolRenderer` resolves, driven the way pi's tool row
+ * drives it. A test gives a row its arguments, its result and its lifecycle flags, renders it, and reads the lines a
+ * user would see.
+ */
+import { stripVTControlCharacters } from "node:util";
+import type {
+  ExtensionAPI,
+  Theme,
+  ToolRendererResolver,
+  ToolRenderers,
+} from "@earendil-works/pi-coding-agent";
+import type { Component } from "@earendil-works/pi-tui";
+import { makeCards } from "../../cards.ts";
+
+const codes = new Map<string, number>();
+
+/** The 256-color index the test theme paints a token with. */
+export function colorCode(token: string): number {
+  let code = codes.get(token);
+  if (code === undefined) {
+    code = 16 + codes.size;
+    codes.set(token, code);
+  }
+  return code;
+}
+
+/** The escape sequence the test theme paints a token with. */
+export function fgOf(token: string): string {
+  return `\x1b[38;5;${colorCode(token)}m`;
+}
+
+/** A theme whose tokens are distinct escape codes, so a test can tell which token painted what. */
+export const theme = {
+  fg: (token: string, value: string) => `${fgOf(token)}${value}\x1b[39m`,
+  bg: (token: string, value: string) => `\x1b[48;5;${colorCode(token)}m${value}\x1b[49m`,
+  getBgAnsi: (token: string) => `\x1b[48;5;${colorCode(token)}m`,
+  bold: (value: string) => `\x1b[1m${value}\x1b[22m`,
+  italic: (value: string) => value,
+  underline: (value: string) => value,
+  inverse: (value: string) => value,
+} as unknown as Theme;
+
+/** The lines with every escape sequence removed and trailing spaces dropped, as the user reads them. */
+export function plain(lines: readonly string[]): string {
+  return lines.map((line) => stripVTControlCharacters(line).trimEnd()).join("\n");
+}
+
+type Resolve = (toolName: string, next?: () => ToolRenderers | undefined) => ToolRenderers;
+
+/** Loads the extension into a fake pi and returns the tool renderer it registered. */
+export function loadCards(): Resolve {
+  let resolver: ToolRendererResolver | undefined;
+  const api = {
+    on: () => undefined,
+    registerToolRenderer: (value: ToolRendererResolver) => {
+      resolver = value;
+    },
+  } as unknown as ExtensionAPI;
+  makeCards()(api);
+  if (resolver === undefined) throw new Error("cards registered no tool renderer");
+  const registered = resolver;
+  return (toolName, next = () => undefined) => {
+    const renderers = registered(toolName, next);
+    if (renderers === undefined) throw new Error(`${toolName} resolved to no renderers`);
+    return renderers;
+  };
+}
+
+/** One tool row: the state pi keeps for it and the lifecycle flags pi reports. */
+export interface Row {
+  state: Record<string, unknown>;
+  args: unknown;
+  executionStarted: boolean;
+  argsComplete: boolean;
+  isPartial: boolean;
+  isError: boolean;
+  expanded: boolean;
+  outputPad: number;
+  durationMs?: number | undefined;
+  result?: { content: { type: "text"; text: string }[]; details?: unknown } | undefined;
+  /** Redraws the card asked for since it was built, as pi counts them. */
+  invalidations: number;
+  callComponent?: Component | undefined;
+  resultComponent?: Component | undefined;
+}
+
+/** A fresh row for the given arguments, before execution starts. */
+export function newRow(args: unknown): Row {
+  return {
+    state: {},
+    args,
+    executionStarted: false,
+    argsComplete: false,
+    isPartial: true,
+    isError: false,
+    expanded: false,
+    outputPad: 1,
+    invalidations: 0,
+  };
+}
+
+type Context = Parameters<NonNullable<ToolRenderers["renderCall"]>>[2];
+
+function context(row: Row, lastComponent: Component | undefined): Context {
+  return {
+    args: row.args,
+    toolCallId: "call-1",
+    invalidate: () => {
+      row.invalidations++;
+    },
+    lastComponent,
+    state: row.state,
+    cwd: "/project",
+    executionStarted: row.executionStarted,
+    argsComplete: row.argsComplete,
+    isPartial: row.isPartial,
+    expanded: row.expanded,
+    showImages: false,
+    isError: row.isError,
+    durationMs: row.isPartial ? undefined : row.durationMs,
+    outputPad: row.outputPad,
+    keyText: () => "ctrl+o",
+    keyHint: (_id: string, description: string) => `ctrl+o ${description}`,
+  } as unknown as Context;
+}
+
+/** Runs one render pass and returns the lines of both slots, escape sequences kept. */
+export function draw(renderers: ToolRenderers, row: Row, width = 60): string[] {
+  const call = renderers.renderCall?.(row.args, theme, context(row, row.callComponent));
+  if (call !== undefined) row.callComponent = call;
+  if (row.result) {
+    const result = renderers.renderResult?.(
+      { content: row.result.content, details: row.result.details },
+      { expanded: row.expanded, isPartial: row.isPartial },
+      theme,
+      context(row, row.resultComponent),
+    );
+    if (result !== undefined) row.resultComponent = result;
+  }
+  return [
+    ...(row.callComponent?.render(width) ?? []),
+    ...(row.resultComponent?.render(width) ?? []),
+  ];
+}
+
+/** A text content block. */
+export function text(value: string): { type: "text"; text: string } {
+  return { type: "text", text: value };
+}
