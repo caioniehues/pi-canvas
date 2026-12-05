@@ -15,6 +15,11 @@ function mcpRow(args: unknown, output: string): Row {
   return row;
 }
 
+/** The body rows of a drawn card, which start with the frame's left border. */
+function bodyRows(lines: readonly string[]): string[] {
+  return lines.filter((line) => line.startsWith(" │"));
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(0);
@@ -68,6 +73,19 @@ describe("generic card", () => {
 
     expect(drawn.split("\n")[0]).toMatch(/^ ╭─── ✔ server_stopped_tool · id=7 ─+╮$/);
     expect(drawn).toContain("└─ ok: true");
+  });
+
+  it("caps a long single-line result to four rows, and shows every row expanded", () => {
+    const row = mcpRow({ query: "x" }, "abcdefghij ".repeat(50));
+    const collapsed = bodyRows(plain(draw(mcp, row, 40)).split("\n"));
+
+    expect(collapsed).toHaveLength(5);
+    expect(collapsed.at(-1)).toContain("more lines (ctrl+o to expand)");
+
+    row.expanded = true;
+    const expanded = bodyRows(plain(draw(mcp, row, 40)).split("\n"));
+    expect(expanded.length).toBeGreaterThan(5);
+    expect(expanded.join("").match(/abcdefghij/g)).toHaveLength(50);
   });
 
   it("keeps every line at the width it is given, wide characters included", () => {

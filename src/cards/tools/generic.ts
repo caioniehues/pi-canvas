@@ -1,7 +1,7 @@
 // Card for a tool without a card of its own, such as an MCP tool: the arguments inline in the top border, and the
 // result as a JSON tree or a short preview.
 
-import { truncateToWidth } from "@earendil-works/pi-tui";
+import { truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { CardBuilder } from "../card.ts";
 import type { FrameSection } from "../frame.ts";
 import {
@@ -83,7 +83,7 @@ export function createGenericCard(toolName: string): CardBuilder {
       } else {
         rows = formatOutputPane(
           {
-            lines: lines(output),
+            lines: previewRows(output, input.contentWidth),
             expanded: input.expanded,
             collapsedMaxLines: GENERIC_PREVIEW_LINES,
             styleLine: (line) => theme.fg(input.isError ? "error" : "toolOutput", line),
@@ -113,4 +113,14 @@ export function createGenericCard(toolName: string): CardBuilder {
 /** Tree rows cut to the body width, because a wrapped tree row would restart left of its gutter. */
 function treeRows(tree: JsonTree, width: number): string[] {
   return tree.lines.map((row) => truncateToWidth(row, width, TEXT.ellipsis));
+}
+
+/**
+ * Text rows wrapped to the body width first, so a four-row preview caps what the user sees; a long single-line result
+ * would otherwise wrap into many rows after the cap.
+ */
+function previewRows(text: string, width: number): string[] {
+  return lines(text).flatMap((line) =>
+    wrapTextWithAnsi(line.replace(/\t/g, "   ").trimEnd(), width),
+  );
 }
