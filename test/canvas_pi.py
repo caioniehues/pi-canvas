@@ -4,7 +4,7 @@
 check's tmux session, for a check about what a user reads. Both read this check's agent dir (PI_CODING_AGENT_DIR), so
 `write_settings()` decides what pi's settings say. Run the check files through test/run.sh.
 """
-import json, os
+import json, os, shlex
 from harness import check, finish, start_pi, typed, wait_for  # noqa: F401  (a check file imports only this module)
 from capture import Pi
 
@@ -47,6 +47,6 @@ def start(protocol="kitty"):
 
 def start_tmux(protocol="kitty", width=130, height=45):
     """A fresh pi in this check's tmux session, canvas loaded, the image capability forced."""
-    args = " ".join(ARGV[1:])
+    args = " ".join(shlex.quote(a) for a in ARGV[1:])
     start_pi(TEST_ROOT, args, PI_ERR, env=f"PI_CODING_AGENT_DIR={AGENT} PI_IMAGE_PROTOCOL={protocol}",
              width=width, height=height)
