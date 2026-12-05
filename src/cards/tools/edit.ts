@@ -27,7 +27,7 @@ interface EditPair {
 }
 
 /** The replacements of an edit call as far as they have streamed; models send an array, one object or JSON. */
-export function editPairs(args: Record<string, unknown>): EditPair[] {
+function editPairs(args: Record<string, unknown>): EditPair[] {
   let edits: unknown = args.edits;
   if (typeof edits === "string") {
     try {

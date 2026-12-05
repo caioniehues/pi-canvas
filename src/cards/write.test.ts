@@ -40,6 +40,15 @@ describe("write card", () => {
     expect(drawn).toContain(highlightCode("const answer = 42;", "typescript")[0] ?? "no grammar");
   });
 
+  it("does not add a blank row for the newline that ends the content", () => {
+    const rows = plain(
+      draw(write, settled({ path: "out.txt", content: "one\ntwo\n" }, "wrote it"), 40),
+    ).split("\n");
+
+    expect(rows).toHaveLength(4);
+    expect(rows[3]).toMatch(/^ ╰─+╯$/);
+  });
+
   it("says when the file has no content", () => {
     const drawn = plain(draw(write, settled({ path: "empty.txt", content: "" }, "wrote it"), 80));
 

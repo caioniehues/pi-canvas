@@ -26,7 +26,7 @@ export const writeCard: CardBuilder = (input) => {
   const rows = content ? lines(content) : [];
   const preview =
     rows.length > 0
-      ? highlightLines(content, stringArg(input.args, "path"), theme)
+      ? highlightLines(rows.join("\n"), stringArg(input.args, "path"), theme)
       : [theme.fg("dim", "(empty)")];
   const pane = formatOutputPane(
     {

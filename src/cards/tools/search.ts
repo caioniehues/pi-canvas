@@ -27,7 +27,7 @@ interface GrepFile {
 const GREP_ROW = /^(.*?)(?::(\d+): |-(\d+)- )(.*)$/;
 
 /** Group pi's grep output by file; undefined when a row does not parse, so the raw text is shown instead. */
-export function parseGrep(text: string): GrepFile[] | undefined {
+function parseGrep(text: string): GrepFile[] | undefined {
   const files: GrepFile[] = [];
   for (const row of lines(text)) {
     if (row === "" || row === "--") continue;
