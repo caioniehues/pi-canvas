@@ -83,4 +83,4 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 
 ## Neighbours
 
-- pi-fluid patches `Markdown.prototype.render` (pi-fluid `src/patches.ts`) and paces streaming text through a Markdown transformer. Its "fully shown" signal for canvas is the ADR 0003 contract.
+- pi-fluid patches `Markdown.prototype.render` (pi-fluid `src/patches.ts`) and paces streaming text through a Markdown transformer. It publishes `globalThis.__piFluid.reveal`, the ADR 0003 signal: `{version: 1, shown(component)}`, where `component` is the pi-tui `Markdown` canvas builds for the text above a Figure. pi-fluid's `RevealService` binds it with `acquireRelease`, so a `/reload` replaces it and a shutdown leaves none; `hasShownAll` in its `Pacing` answers it, and a component pi-fluid never paced answers `true`. canvas reads it on every frame (`src/figures/wait.ts`), which is also the frame pi-fluid's tick redraws, so no timer of canvas's is involved.

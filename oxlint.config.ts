@@ -7,4 +7,8 @@ export default defineConfig({
     correctness: "error",
     suspicious: "warn",
   },
+  rules: {
+    // pi-fluid's contract names its signal on this global; the name is not canvas's to change.
+    "eslint/no-underscore-dangle": ["warn", { allow: ["__piFluid"] }],
+  },
 });

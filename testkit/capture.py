@@ -115,12 +115,20 @@ class Pi:
         startup waits in the editor, and the first Enter only reports that startup is in progress. Press Enter again
         every two seconds until the reply arrives; an Enter on an empty editor does nothing.
         """
+        return self.ask_until(prompt, lambda data: reply in plain(data), timeout, f"{reply!r}")
+
+    def ask_until(self, prompt, reached, timeout=30, what="the stream"):
+        """Type a prompt and return the bytes the moment `reached(bytes)` first holds.
+
+        The predicate reads the whole stream written so far, so a caller can keep what the screen held at that
+        instant: `ask_until` is how a check sees an ordering, not only an arrival. Enter is re-pressed as `ask` does.
+        """
         self.type(prompt)
         end = time.time() + timeout
         next_enter = time.time() + 2
         while time.time() < end:
             data = self.bytes()
-            if reply in plain(data):
+            if reached(data):
                 return data
             if time.time() >= next_enter:
                 os.write(self.master, b"\r")
@@ -128,7 +136,7 @@ class Pi:
             if self.proc.poll() is not None:
                 break
             time.sleep(0.05)
-        raise Timeout(f"timeout waiting for {reply!r}; the screen held:\n{self.text()[-2000:]}")
+        raise Timeout(f"timeout waiting for {what}; the screen held:\n{self.text()[-2000:]}")
 
     def settle(self, seconds=1.0):
         """Let the last redraws arrive, so a count of pictures includes them."""

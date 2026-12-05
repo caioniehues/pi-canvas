@@ -9,6 +9,7 @@
  */
 import type { Component, MarkdownTheme } from "@earendil-works/pi-tui";
 import type { FigureInternals } from "./internals.ts";
+import { WaitedFigure } from "./wait.ts";
 
 /** What the hook says one assistant text block is drawn as. */
 export type Segment =
@@ -16,7 +17,10 @@ export type Segment =
   | {
       readonly kind: "figure";
       readonly key: string;
-      /** The source drawn below the picture when the reply is expanded, as Markdown. */
+      /**
+       * The Figure's source as Markdown (the fence text, the table, or the image line): drawn in place of the picture
+       * while the Markdown above it is not fully shown (ADR 0003), and below the picture when the reply is expanded.
+       */
       readonly source: string;
       readonly create: () => Component;
     };
@@ -106,7 +110,8 @@ interface Plan {
 interface FigureSlot {
   readonly key: string;
   readonly sourceText: string;
-  readonly component: Component;
+  readonly gate: WaitedFigure;
+  /** The source as pi's Markdown, built on the message's theme: what a held Figure draws, and an expanded one's. */
   source?: Component | undefined;
 }
 
@@ -153,7 +158,7 @@ function plan(message: unknown, hook: FiguresHook, complete: boolean): Plan | un
   return { message: { ...(message as object), content: blocks }, figures };
 }
 
-/** The code below an expanded Figure: pi's Markdown, so the source reads and copies as pi draws code. */
+/** The Figure's source as pi's Markdown, so a held Figure and an expanded one draw it as pi draws that Markdown. */
 function sourceBlock(
   instance: AssistantInstance,
   figure: PlannedFigure,
@@ -178,32 +183,38 @@ function draw(
   if (container === undefined || !Array.isArray(children)) return;
   const previous = figureSlots.get(instance as object) ?? [];
   const slots: FigureSlot[] = [];
-  const after = new Map<number, Component[]>();
+  const after = new Map<number, FigureSlot[]>();
   planned.forEach((figure, index) => {
     const reused = previous[index];
     const kept: FigureSlot =
       reused !== undefined && reused.key === figure.key && reused.sourceText === figure.source
         ? reused
-        : { key: figure.key, sourceText: figure.source, component: figure.create() };
+        : {
+            key: figure.key,
+            sourceText: figure.source,
+            gate: new WaitedFigure(figure.create()),
+          };
     slots.push(kept);
-    const drawn = [kept.component];
-    const source = expanded ? sourceBlock(instance, figure, kept, internals) : undefined;
-    if (source !== undefined) drawn.push(source);
-    after.set(figure.after, [...(after.get(figure.after) ?? []), ...drawn]);
+    kept.gate.expanded = expanded;
+    kept.gate.source = sourceBlock(instance, figure, kept, internals);
+    after.set(figure.after, [...(after.get(figure.after) ?? []), kept]);
   });
   figureSlots.set(instance as object, slots);
 
   const out: Component[] = [];
-  const leading = after.get(-1) ?? [];
   let index = 0;
-  if (leading.length > 0) {
-    const first = children[0];
-    // pi opens the message with a blank line; a picture that starts the reply takes the place of the content after it.
-    if (first !== undefined && first instanceof internals.Spacer) {
-      out.push(first);
-      index = 1;
+  // A Figure that opens the reply has no Markdown above it, so there is nothing pi-fluid could still be revealing.
+  for (const leading of after.get(-1) ?? []) {
+    leading.gate.run = undefined;
+    if (index === 0) {
+      const first = children[0];
+      // pi opens the message with a blank line; the picture takes the place of the content after it.
+      if (first !== undefined && first instanceof internals.Spacer) {
+        out.push(first);
+        index = 1;
+      }
     }
-    out.push(...leading);
+    out.push(leading.gate);
   }
   let runs = 0;
   for (; index < children.length; index++) {
@@ -212,7 +223,10 @@ function draw(
     out.push(child);
     if (child instanceof internals.Markdown) {
       // A blank line above the picture, as pi puts between its own visible blocks.
-      for (const component of after.get(runs) ?? []) out.push(new internals.Spacer(1), component);
+      for (const following of after.get(runs) ?? []) {
+        following.gate.run = child;
+        out.push(new internals.Spacer(1), following.gate);
+      }
       runs += 1;
     }
   }

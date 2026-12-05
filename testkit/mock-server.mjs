@@ -1,5 +1,6 @@
 // Copied from pi-fluid's testkit/mock-server.mjs (MIT): the "script" scenario sends the reply the check file
-// wrote, SVG fence included. Only the scenario test spells `startsWith` where the copy used a regex.
+// wrote, SVG fence included. Only the scenario test spells `startsWith` where the copy used a regex. A "chunked" step
+// is canvas's own: it delivers the text in bursts like a provider, so a check can watch it arrive and be revealed.
 import http from "node:http";
 import fs from "node:fs";
 const port = Number(process.env.MOCK_PORT || 18765);
@@ -102,7 +103,13 @@ http
       );
     send({ role: "assistant", content: "" });
     if (scenario === "script") {
-      if (step.text) send({ content: step.text });
+      if (step.text && step.chunked) {
+        // Like the bursty canned answers: ~85 characters every 300 ms, so the UI redraws between arrivals
+        for (let i = 0; i < step.text.length; i += 85) {
+          send({ content: step.text.slice(i, i + 85) });
+          await sleep(300);
+        }
+      } else if (step.text) send({ content: step.text });
       (step.tools ?? []).forEach((t, i) =>
         send({
           tool_calls: [
