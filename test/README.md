@@ -13,6 +13,10 @@ test/run.sh t_picture_off.py  # one check file
 Each check file prints one line per check and a summary, and exits non-zero when one fails. The suite needs `pi`
 1.8.x on `PATH`, plus `tmux`, `python3`, `node` and an installed `node_modules` (`bun install`).
 
+`t_reveal_order.py` also needs the real pi-fluid: point `PI_FLUID` at a pi-fluid checkout, such as
+`PI_FLUID=$HOME/Projects/mine/pi-fluid.worktrees/canvas-signal bun run e2e`. Without it that one file is skipped, with
+a line that says so.
+
 ## The two captures
 
 A Kitty graphics terminal consumes the `ESC _ G` sequences that carry a picture and keeps no record of them, so
@@ -33,6 +37,14 @@ pi turns pictures off when `TMUX` is set, so both captures force the capability 
 - `script([{...}, ...])` writes one scripted reply per model turn and returns the prompt that asks for it.
 - `pi.ask(script([{...}]), "Done.")` types the prompt, submits it, and waits for the reply text. pi takes text during
   startup but submits only when its editor is ready, so `ask()` presses Enter again until the reply arrives.
+- `pi.ask_until(prompt, predicate)` does the same and returns the bytes at the moment the predicate first holds, so a
+  check can read the screen at an instant instead of only at the end.
+- A script step with `"chunked": true` delivers its text in bursts of 85 characters every 300 ms, as a provider does;
+  a step without it arrives in one burst, before pi's first frame, which no pacing can shape.
+- `write_fluid_settings({...})` writes `fluid.json` in the check's agent dir, so a check that loads pi-fluid pins its
+  settings. `t_reveal_order.py` sets a 500 ms **reveal** latency there.
+- `start(extra=...)` and `start_tmux(extra=...)` add `pi` arguments; `fluid_args()` gives the `-e` for the checkout in
+  `PI_FLUID`.
 - `pi.settle()` lets the last redraws arrive before `pi.pictures()` counts.
 - `write_settings({"terminal": {"showImages": False}})` writes pi's settings for the checks that follow, so a check
   can prove what the same reply does with images off.
@@ -43,7 +55,13 @@ and other extensions are untouched.
 
 ## Files
 
-| file               | checks                                                                                   |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| `t_svg_picture.py` | a reply with an SVG fence sends a Kitty picture; a reply without one sends none          |
-| `t_picture_off.py` | with `terminal.showImages` off, the same reply sends no picture and shows the fence code |
+| file                | checks                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `t_svg_picture.py`  | a reply with an SVG fence sends a Kitty picture; a reply without one sends none              |
+| `t_picture_off.py`  | with `terminal.showImages` off, the same reply sends no picture and shows the fence code     |
+| `t_settings.py`     | `canvas.json` read at load: figures off, a bad file's one warning, and `/canvas` changing it |
+| `t_reveal_order.py` | with real pi-fluid pacing, the picture's Kitty bytes come after the text above it on screen  |
+
+`t_reveal_order.py` proves canvas holds a Figure. The pacing itself is pi-fluid's own check (`t_pacing.py` there): with
+`/smooth off` the reply draws as it arrives and this check passes without testing anything, which is why it pins
+`stream.enabled` in `fluid.json`.

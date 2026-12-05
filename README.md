@@ -26,6 +26,8 @@ A closed `svg` fence in an assistant reply becomes a picture:
 - Text draws with the system fonts plus a bundled fallback font.
 - Ctrl+O, pi's own expand key, shows the source below each Figure and hides it again. The source is drawn as pi draws
   code, so it can be read and copied.
+- With pi-fluid loaded, a Figure waits until pi-fluid has shown the text above it, so no picture appears above text
+  that is still hidden; the fence stays code until then. Without pi-fluid, a Figure appears when its fence closes.
 
 A closed `chart` fence becomes a chart, in pi-unicode-charts' format:
 
