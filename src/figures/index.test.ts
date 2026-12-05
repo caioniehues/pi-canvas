@@ -1,3 +1,9 @@
+import {
+  AssistantMessageComponent,
+  ToolExecutionComponent,
+  UserMessageComponent,
+  getMarkdownTheme,
+} from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFigures } from "./index.ts";
 import {
@@ -7,6 +13,7 @@ import {
   noImages,
   pictureLines,
   plain,
+  prepareTheme,
   renderReply,
   reply,
 } from "../test-support.ts";
@@ -54,5 +61,126 @@ describe("an SVG fence in an assistant reply", () => {
     const lines = renderReply(reply(`A diagram:\n\n\`\`\`svg\n${DIAGRAM}`), 80);
     expect(pictureLines(lines)).toHaveLength(0);
     expect(plain(lines).join("\n")).toContain("```svg");
+  });
+});
+
+describe("what canvas leaves alone", () => {
+  const THINKING = {
+    role: "assistant",
+    content: [
+      { type: "thinking", thinking: `Let me plan.\n\n${FENCE}` },
+      { type: "text", text: "Here it is." },
+    ],
+  };
+
+  /** The lines pi's user message component draws for a request that holds a fence. */
+  const userMessage = () =>
+    new UserMessageComponent(`My request:\n\n${FENCE}`, getMarkdownTheme()).render(80);
+
+  /** The lines pi's tool execution component draws for a result that holds a fence. */
+  const toolResult = () => {
+    const component = new ToolExecutionComponent(
+      "bash",
+      "call-1",
+      { command: "cat diagram.svg" },
+      undefined,
+      undefined,
+      { requestRender: () => {} } as never,
+      "/tmp",
+    );
+    component.updateResult({ content: [{ type: "text", text: FENCE }], isError: false });
+    return component.render(80);
+  };
+
+  it("draws a thinking block with a fence as pi draws it", () => {
+    kitty();
+    install();
+    const lines = renderReply(THINKING, 80);
+    expect(pictureLines(lines)).toHaveLength(0);
+    expect(plain(lines).join("\n")).toContain("<rect");
+  });
+
+  it("draws a user message with a fence exactly as pi draws it", () => {
+    prepareTheme();
+    kitty();
+    const before = userMessage();
+    install();
+    expect(userMessage()).toEqual(before);
+    expect(pictureLines(userMessage())).toHaveLength(0);
+  });
+
+  it("draws a tool result with a fence exactly as pi draws it", () => {
+    prepareTheme();
+    kitty();
+    const before = toolResult();
+    install();
+    expect(toolResult()).toEqual(before);
+    expect(pictureLines(toolResult())).toHaveLength(0);
+  });
+
+  it("keeps the reply's Markdown for the session and the model", () => {
+    kitty();
+    install();
+    const message = reply(`A diagram:\n\n${FENCE}`);
+    prepareTheme();
+    const component = new AssistantMessageComponent(
+      message as never,
+      false,
+      getMarkdownTheme(),
+      "Thinking...",
+      1,
+      [],
+    );
+    expect(pictureLines(component.render(80))).toHaveLength(1);
+    expect(message.content[0]?.text).toBe(`A diagram:\n\n${FENCE}`);
+    // A redraw takes the same message, so a resize or a theme change draws the picture again.
+    component.invalidate();
+    expect(pictureLines(component.render(80))).toHaveLength(1);
+  });
+});
+
+describe("loading the extension more than once", () => {
+  it("leaves one active patch, so each fence draws one picture", async () => {
+    kitty();
+    const first = fakePi();
+    const second = fakePi();
+    makeFigures()(first.api);
+    makeFigures()(second.api);
+    expect(pictureLines(renderReply(reply(`${FENCE}\n\nand\n\n${FENCE}`), 80))).toHaveLength(2);
+    // A reload may shut the old load down after the new one bound: the old disposal must not clear the new hook.
+    await first.shutdown();
+    expect(pictureLines(renderReply(reply(`${FENCE}\n\nand\n\n${FENCE}`), 80))).toHaveLength(2);
+    await second.shutdown();
+    expect(pictureLines(renderReply(reply(`${FENCE}\n\nand\n\n${FENCE}`), 80))).toHaveLength(0);
+  });
+});
+
+describe("when pi's internals change", () => {
+  it("draws the reply as pi does and warns once when the image API moved", async () => {
+    kitty();
+    const broken = fakePi();
+    makeFigures({ internals: { Image: undefined as never } })(broken.api);
+    await broken.start();
+    expect(broken.warnings).toHaveLength(1);
+    expect(broken.warnings[0]).toContain("Image");
+    const lines = renderReply(reply(`A diagram:\n\n${FENCE}`), 80);
+    expect(pictureLines(lines)).toHaveLength(0);
+    expect(plain(lines).join("\n")).toContain("```svg");
+    await broken.shutdown();
+  });
+
+  it("draws the reply as pi does and warns once when the patched method moved", async () => {
+    kitty();
+    const broken = fakePi();
+    // A pi whose assistant message class no longer has the method canvas patches.
+    const moved = { prototype: {} };
+    makeFigures({ internals: { AssistantMessageComponent: moved as never } })(broken.api);
+    await broken.start();
+    expect(broken.warnings).toHaveLength(1);
+    expect(broken.warnings[0]).toContain("AssistantMessageComponent");
+    const lines = renderReply(reply(`A diagram:\n\n${FENCE}`), 80);
+    expect(pictureLines(lines)).toHaveLength(0);
+    expect(plain(lines).join("\n")).toContain("```svg");
+    await broken.shutdown();
   });
 });
