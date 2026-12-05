@@ -22,7 +22,8 @@ A closed `svg` fence in an assistant reply becomes a picture:
   and is drawn again at the new size when the terminal width changes.
 - A terminal without pictures, a source over 200 KB, a picture over 4 megapixels and an invalid SVG all keep the code
   pi would draw; a refused fence adds one line that says why.
-- No SVG source loads anything: external `href`s and `<foreignObject>` are dropped before drawing.
+- No SVG source loads anything from the disk or the network: external `href`s and `<foreignObject>` are dropped
+  before drawing. An embedded `data:image/...` href stays, because it is part of the source and needs no file.
 - Text draws with the system fonts plus a bundled fallback font.
 - Ctrl+O, pi's own expand key, shows the source below each Figure and hides it again. The source is drawn as pi draws
   code, so it can be read and copied.
@@ -117,14 +118,16 @@ the bottom border.
 - `grep`, `find` and `ls` draw one header line with the counts and the results as a tree; grep groups its matches
   under the file names.
 - `ctrl+o` (or a click in fullscreen mode) expands the card to the full output.
-- `mcp__*` tools and any tool that nothing else draws get a Generic card: the arguments inline in the top border,
-  and the result as a JSON tree or a four-line preview that `ctrl+o` expands.
+- `mcp__*` tools always get a Generic card: the arguments inline in the top border, and the result as a JSON tree or
+  a four-line preview that `ctrl+o` expands. pi draws those tools as one plain line, so canvas keeps the card for a
+  server that is connected and for a resumed session whose server is not.
 - A codemode script gets a Codemode card: its opening `// comment` in the top border, one row per nested tool call
   with its status and time, and the totals in the bottom border. Consecutive edits to one file fold into one row with
   their diff, and failures stay in view. A script whose nested call failed draws a yellow border; the bottom border
   totals the actions, changed files and lines, failures and time. `ctrl+o` shows the script, every row, the full diffs
-  and the full output.
-- A tool that pi or another extension draws keeps its drawing, so canvas never hides a card another package draws.
+  and the full output. The card keeps its diffs in the session, so a resumed session draws the same rows.
+- Any other tool that pi or another extension draws keeps its drawing; the Generic card fills only a gap nothing else
+  draws, so canvas never hides a card another package draws.
 - Icons are Unicode by default; `cards.icons` switches to Nerd Font icons or to plain ASCII, which also turns the
   frames and tree connectors into ASCII.
 
@@ -160,8 +163,8 @@ canvas reads `canvas.json` in pi's agent directory: `~/.pi/agent`, or the direct
 - `cards.exclude` (default `[]`): tool names that always keep pi's own drawing, such as `["bash"]`.
 
 `/canvas` opens these settings in pi's settings list; each change is written to the file and the next reply or new
-card row uses it, with no restart. `/canvas` toggles `figures.enabled` and `cards.enabled` and cycles
-`cards.icons`; `cards.exclude` is a file-only setting. A missing file is not a problem: canvas uses the defaults.
+card row uses it, with no restart. The menu has one row for each of `figures.enabled`, `figures.tableCharts`,
+`figures.maxRows`, `cards.enabled` and `cards.icons`; `cards.exclude` is a file-only setting. A missing file is not a problem: canvas uses the defaults.
 One invalid value discards the whole file, so canvas uses the defaults and shows one warning. A file edited by hand
 takes effect at the next `/reload`.
 
