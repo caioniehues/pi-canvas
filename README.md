@@ -90,12 +90,8 @@ pi-fluid reveals a reply a little behind the network, so a picture can arrive be
 each Figure until pi-fluid reports that the text above it is fully shown, and the fence stays code until then. The
 frame that finishes the text is the frame that draws the picture; canvas sets no timer of its own.
 
-This needs the `canvas-signal` branch of pi-fluid, which publishes the read-only reveal signal
-(`globalThis.__piFluid.reveal`, version 1). Until that branch merges, load pi-fluid from a checkout of it:
-
-```sh
-pi -e /path/to/pi-fluid-canvas-signal
-```
+This needs a pi-fluid that publishes the read-only reveal signal (`globalThis.__piFluid.reveal`, version 1): pi-fluid
+`main` from commit `0685227` on.
 
 Without pi-fluid, a Figure appears as soon as its fence closes. An older pi-fluid publishes no signal, so canvas treats
 it as absent: the pictures still draw, and they do not wait.

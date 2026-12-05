@@ -14,7 +14,7 @@ Each check file prints one line per check and a summary, and exits non-zero when
 1.8.x on `PATH`, plus `tmux`, `python3`, `node` and an installed `node_modules` (`bun install`).
 
 `t_reveal_order.py` also needs the real pi-fluid: point `PI_FLUID` at a pi-fluid checkout, such as
-`PI_FLUID=$HOME/Projects/mine/pi-fluid.worktrees/canvas-signal bun run e2e`. Without it that one file is skipped, with
+`PI_FLUID=$HOME/Projects/mine/pi-fluid bun run e2e`. Without it that one file is skipped, with
 a line that says so.
 
 ## The two captures
