@@ -7,24 +7,12 @@
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { type FigureInternals, checkInternals, piInternals } from "./internals.ts";
-import { bindFigures, installFiguresPatch } from "./patch.ts";
+import { bindFigures, installFiguresPatch, watchFiguresExpanded } from "./patch.ts";
 import { makeHook } from "./plan.ts";
 
 export interface FiguresOptions {
   /** Replaces an internal, for a test that drives the Internals check. */
   readonly internals?: Partial<FigureInternals>;
-}
-
-/**
- * pi's `terminal.showImages` (default true), read when the session starts: pi has no settings during extension load,
- * so a reply drawn before then keeps images on. The capability still decides on its own.
- */
-function showImages(pi: ExtensionAPI): () => boolean {
-  let enabled = true;
-  pi.on("session_start", () => {
-    enabled = pi.getSettings().terminal?.showImages ?? true;
-  });
-  return () => enabled;
 }
 
 export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) => void {
@@ -41,8 +29,28 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
       });
       return;
     }
-    const dispose = bindFigures(makeHook(internals, showImages(pi)));
+    // A Local image resolves against the session's working directory, which pi hands over at session start.
+    let cwd = process.cwd();
+    // pi's `terminal.showImages` (default true) is read there too: pi has no settings while extensions load.
+    let images = true;
+    // pi's expand key toggles its tool output state; the drawing reads it, so no key is canvas's own.
+    let stopWatching: (() => void) | undefined;
+    const dispose = bindFigures(
+      makeHook(
+        internals,
+        () => cwd,
+        () => images,
+      ),
+    );
+    pi.on("session_start", (_event, ctx) => {
+      cwd = ctx.cwd;
+      images = pi.getSettings().terminal?.showImages ?? true;
+      stopWatching?.();
+      stopWatching = watchFiguresExpanded(() => ctx.ui.getToolsExpanded());
+    });
     pi.on("session_shutdown", () => {
+      stopWatching?.();
+      stopWatching = undefined;
       dispose();
     });
   };

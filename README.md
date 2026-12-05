@@ -24,8 +24,22 @@ A closed `svg` fence in an assistant reply becomes a picture:
   pi would draw; a refused fence adds one line that says why.
 - No SVG source loads anything: external `href`s and `<foreignObject>` are dropped before drawing.
 - Text draws with the system fonts plus a bundled fallback font.
+- Ctrl+O, pi's own expand key, shows the source below each Figure and hides it again. The source is drawn as pi draws
+  code, so it can be read and copied.
 
-Chart fences, table charts, local images and cards are the next tickets.
+A Markdown image whose target is a file on this machine is drawn as a picture too:
+
+```md
+![the plot](plots/trend.png)
+```
+
+- Absolute paths and paths relative to the session's working directory both work.
+- PNG, JPEG, GIF (first frame) and WebP up to 10 MB. A larger file, a missing file and a file that is not an image keep
+  the Markdown pi would draw and add one line that says why.
+- A remote image is never fetched: an `http(s)` one stays a link.
+- A terminal without pictures shows a one-line label with the file's name, size and dimensions.
+
+Chart fences, table charts and cards are the next tickets.
 
 ## Load it
 

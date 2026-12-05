@@ -132,7 +132,7 @@ describe("an SVG fence in an assistant reply", () => {
 
   it("draws the fence as code when pi's settings turn images off", async () => {
     kitty();
-    const off = fakePi({ terminal: { showImages: false } });
+    const off = fakePi({ settings: { terminal: { showImages: false } } });
     makeFigures()(off.api);
     await off.start();
     const lines = renderReply(reply(`A diagram:\n\n${FENCE}\n\nDone.`), 80);
@@ -142,7 +142,7 @@ describe("an SVG fence in an assistant reply", () => {
     expect(drawn).toContain("<rect");
     await off.shutdown();
 
-    const on = fakePi({ terminal: { showImages: true } });
+    const on = fakePi({ settings: { terminal: { showImages: true } } });
     makeFigures()(on.api);
     await on.start();
     expect(pictureLines(renderReply(reply(`A diagram:\n\n${FENCE}\n\nDone.`), 80))).toHaveLength(1);
@@ -252,6 +252,17 @@ describe("when pi's internals change", () => {
     const lines = renderReply(reply(`A diagram:\n\n${FENCE}`), 80);
     expect(pictureLines(lines)).toHaveLength(0);
     expect(plain(lines).join("\n")).toContain("```svg");
+    await broken.shutdown();
+  });
+
+  it("draws the reply as pi does and warns once when the image probe moved", async () => {
+    kitty();
+    const broken = fakePi();
+    makeFigures({ internals: { getImageDimensions: undefined as never } })(broken.api);
+    await broken.start();
+    expect(broken.warnings).toHaveLength(1);
+    expect(broken.warnings[0]).toContain("getImageDimensions");
+    expect(pictureLines(renderReply(reply(`A diagram:\n\n${FENCE}`), 80))).toHaveLength(0);
     await broken.shutdown();
   });
 
