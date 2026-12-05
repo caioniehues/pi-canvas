@@ -6,11 +6,12 @@
  * tool it returns what `next()` gives, so a tool that pi or another extension draws keeps that drawing.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { createCodemode } from "./src/cards/codemode/extension.ts";
 import { createResolver } from "./src/cards/index.ts";
 
 export function makeCards(): (pi: ExtensionAPI) => void {
   return (pi) => {
-    pi.registerToolRenderer(createResolver());
+    pi.registerToolRenderer(createResolver(createCodemode(pi)));
   };
 }
 

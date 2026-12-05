@@ -1,0 +1,55 @@
+// Wires the codemode card into the extension: follows the nested calls a script makes, and hands the card their state.
+
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { CardBuilder } from "../card.ts";
+import { createCodemodeCard } from "./card.ts";
+import { LiveCalls } from "./live.ts";
+import { lastOutputLine } from "./summarize.ts";
+
+/** Name of pi's codemode tool. */
+export const CODEMODE_TOOL_NAME = "codemode";
+
+/** The text of a tool result, which is the error text of a failed nested call. */
+function textOf(result: unknown): string {
+  const content = (result as { content?: unknown } | undefined)?.content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter((item): item is { type: string; text?: string } => item?.type === "text")
+    .map((item) => item.text ?? "")
+    .join("\n")
+    .trim();
+}
+
+/**
+ * Subscribes to the events the codemode card needs and returns its builder. The events fire only for nested calls,
+ * the ones a script makes; a model-issued call carries no `parentToolCallId`.
+ */
+export function createCodemode(pi: ExtensionAPI): CardBuilder {
+  const live = new LiveCalls();
+  pi.on("session_start", () => live.clear());
+  pi.on("tool_execution_start", (event) => {
+    if (event.parentToolCallId) {
+      live.start(event.parentToolCallId, event.toolCallId, event.toolName, event.args);
+    }
+  });
+  pi.on("tool_execution_update", (event) => {
+    if (event.parentToolCallId) {
+      live.update(
+        event.parentToolCallId,
+        event.toolCallId,
+        lastOutputLine(event.partialResult?.content),
+      );
+    }
+  });
+  pi.on("tool_execution_end", (event) => {
+    if (!event.parentToolCallId) return;
+    live.end(
+      event.parentToolCallId,
+      event.toolCallId,
+      event.isError ? "error" : "ok",
+      event.durationMs,
+      event.isError ? textOf(event.result) : undefined,
+    );
+  });
+  return createCodemodeCard(live);
+}
