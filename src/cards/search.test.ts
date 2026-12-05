@@ -92,3 +92,109 @@ describe("grep card", () => {
     ]);
   });
 });
+
+const find = card("find");
+const ls = card("ls");
+
+describe("find card", () => {
+  it("is one header line while it runs", () => {
+    const rows = plain(draw(find, running({ pattern: "*.ts", path: "src" }), 80)).split("\n");
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatch(/^ [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Find: \*\.ts in src$/);
+  });
+
+  it("lists the found files as a tree with a count", () => {
+    expect(plain(draw(find, settled({ pattern: "*.ts" }, "a.ts\nb.ts"), 80)).split("\n")).toEqual([
+      " ✔ Find: *.ts 2 files",
+      " ├─ a.ts",
+      " └─ b.ts",
+    ]);
+  });
+
+  it("caps long lists and shows all files once expanded", () => {
+    const files = Array.from({ length: 12 }, (_, index) => `f${index}.ts`).join("\n");
+    const row = settled({ pattern: "*.ts" }, files);
+
+    const collapsed = plain(draw(find, row, 80));
+    expect(collapsed).toContain("└─ … 4 more (ctrl+o to expand)");
+    expect(collapsed).not.toContain("f11.ts");
+
+    row.expanded = true;
+    const expanded = plain(draw(find, row, 80));
+    expect(expanded).toContain("f11.ts");
+    expect(expanded).not.toContain("more (");
+  });
+
+  it("says when nothing was found and draws a failure in red", () => {
+    expect(
+      plain(draw(find, settled({ pattern: "*.zz" }, "No files found matching pattern"), 80)),
+    ).toBe(" ✔ Find: *.zz No files found matching pattern");
+
+    const lines = draw(
+      find,
+      settled({ pattern: "*.ts", path: "nope" }, "ENOENT: no such file or directory", {
+        isError: true,
+      }),
+      80,
+    );
+    expect(plain(lines).split("\n")[0]).toContain("✘ Find: *.ts in nope");
+    expect(lines[1]).toContain(fgOf("error"));
+    expect(plain(lines)).toContain("ENOENT");
+  });
+
+  it("wraps long paths under their connector", () => {
+    const output = `${"a/".repeat(25)}x.ts\n${"b/".repeat(25)}y/`;
+    const rows = plain(draw(find, settled({ pattern: "*" }, output), 40)).split("\n");
+
+    expect(rows.slice(1)).toEqual([
+      " ├─ a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a",
+      " │  /a/a/a/a/a/a/a/x.ts",
+      " └─ b/b/b/b/b/b/b/b/b/b/b/b/b/b/b/b/b/b",
+      "    /b/b/b/b/b/b/b/y/",
+    ]);
+  });
+});
+
+describe("ls card", () => {
+  it("lists the entries as a tree with a count", () => {
+    const rows = plain(
+      draw(ls, settled({ path: "/project/src" }, "a.ts\nlib/\nnotes.txt"), 80),
+    ).split("\n");
+
+    expect(rows).toEqual([" ✔ Ls: src 3 entries", " ├─ a.ts", " ├─ lib/", " └─ notes.txt"]);
+  });
+
+  it("lists the working directory when the call names none", () => {
+    expect(plain(draw(ls, settled({}, "a.ts"), 80)).split("\n")[0]).toBe(" ✔ Ls: . 1 entry");
+  });
+
+  it("caps long lists and shows all entries once expanded", () => {
+    const entries = Array.from({ length: 12 }, (_, index) => `e${index}${index % 2 ? "/" : ""}`);
+    const row = settled({ path: "/project/src" }, entries.join("\n"));
+
+    const collapsed = plain(draw(ls, row, 80));
+    expect(collapsed).toContain("└─ … 4 more (ctrl+o to expand)");
+    expect(collapsed).not.toContain("e11");
+
+    row.expanded = true;
+    const expanded = plain(draw(ls, row, 80));
+    expect(expanded).toContain("e11/");
+    expect(expanded).not.toContain("more (");
+  });
+
+  it("says when the directory is empty and draws a failure in red", () => {
+    expect(plain(draw(ls, settled({}, "(empty directory)"), 80))).toBe(
+      " ✔ Ls: . (empty directory)",
+    );
+
+    const lines = draw(
+      ls,
+      settled({ path: "/root" }, "EACCES: permission denied", { isError: true }),
+      80,
+    );
+    expect(plain(lines).split("\n")[0]).toContain("✘ Ls: /root");
+    expect(lines[1]).toContain(fgOf("error"));
+    expect(plain(lines)).toContain("EACCES");
+  });
+});

@@ -141,6 +141,35 @@ function where(input: CardInput, pattern: string): string {
   return stringArg(input.args, "path") === undefined ? pattern : `${pattern} in ${pathArg(input)}`;
 }
 
+/** A list of paths or entries as a tree, one row each, with a marker for the rows left out. */
+function listTree(
+  items: readonly string[],
+  theme: Theme,
+  expanded: boolean,
+  expandHint: string,
+  rowWidth: number,
+  style: (item: string) => string,
+): string[] {
+  const shown = expanded ? items : items.slice(0, SEARCH_PREVIEW_LINES);
+  const rows = shown.map((item, index) => {
+    const last = index === shown.length - 1 && shown.length === items.length;
+    const continuation = last ? "   " : `${theme.fg("dim", TREE.vertical)}  `;
+    return wrapHanging(
+      `${theme.fg("dim", last ? TREE.last : TREE.branch)} `,
+      style(item),
+      rowWidth,
+      continuation,
+    );
+  });
+  const hidden = items.length - shown.length;
+  if (hidden > 0) {
+    rows.push(
+      `${theme.fg("dim", `${TREE.last} ${TEXT.ellipsis} ${hidden} more (`)}${expandHint}${theme.fg("dim", ")")}`,
+    );
+  }
+  return rows;
+}
+
 /** Draws a grep call. */
 export const grepCard: CardBuilder = (input) => {
   const pattern = stringArg(input.args, "pattern") ?? TEXT.ellipsis;
@@ -168,4 +197,37 @@ export const grepCard: CardBuilder = (input) => {
       };
     },
   );
+};
+
+/** Draws a find call. */
+export const findCard: CardBuilder = (input) => {
+  const pattern = stringArg(input.args, "pattern") ?? TEXT.ellipsis;
+  return searchCard(input, "Find", where(input, pattern), /^No files found/, (text) => {
+    const items = lines(text).filter(Boolean);
+    return {
+      meta: plural(items.length, "file"),
+      rows: listTree(
+        items,
+        input.theme,
+        input.expanded,
+        input.expandHint,
+        input.inlineWidth,
+        (item) => input.theme.fg("toolOutput", item),
+      ),
+    };
+  });
+};
+
+/** Draws an ls call. */
+export const lsCard: CardBuilder = (input) => {
+  const { theme } = input;
+  return searchCard(input, "Ls", pathArg(input, "path", "."), /^\(empty directory\)$/, (text) => {
+    const items = lines(text).filter(Boolean);
+    return {
+      meta: plural(items.length, "entry", "entries"),
+      rows: listTree(items, theme, input.expanded, input.expandHint, input.inlineWidth, (item) =>
+        item.endsWith("/") ? theme.fg("accent", item) : theme.fg("toolOutput", item),
+      ),
+    };
+  });
 };

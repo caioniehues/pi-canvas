@@ -8,13 +8,15 @@ import { type CardBuilder, createCardRenderers } from "./card.ts";
 import { bashCard } from "./tools/bash.ts";
 import { editCard } from "./tools/edit.ts";
 import { readCard } from "./tools/read.ts";
-import { grepCard } from "./tools/search.ts";
+import { findCard, grepCard, lsCard } from "./tools/search.ts";
 import { writeCard } from "./tools/write.ts";
 
 const CARDS: Record<string, CardBuilder> = {
   bash: bashCard,
   read: readCard,
   grep: grepCard,
+  find: findCard,
+  ls: lsCard,
   edit: editCard,
   write: writeCard,
 };
