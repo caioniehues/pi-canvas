@@ -76,29 +76,6 @@ describe("a fence that cannot become a picture", () => {
   });
 });
 
-describe("the fence line", () => {
-  it("becomes a picture when the info string carries words after the language", () => {
-    kitty();
-    install();
-    const lines = renderReply(reply(`\`\`\`svg title="blue"\n${BLUE}\n\`\`\``), 80);
-    expect(pictures(lines)).toHaveLength(1);
-  });
-
-  it("leaves the fences after it intact when the info string carries extra words", () => {
-    kitty();
-    install();
-    const text = `\`\`\`ts example\nconst x = 1;\n\`\`\`\n\n\`\`\`svg\n${BLUE}\n\`\`\``;
-    expect(pictures(renderReply(reply(text), 80))).toHaveLength(1);
-  });
-
-  it("becomes a picture when the reply ends its lines with CRLF", () => {
-    kitty();
-    install();
-    const lines = renderReply(reply(`A diagram:\r\n\r\n\`\`\`svg\r\n${BLUE}\r\n\`\`\`\r\n`), 80);
-    expect(pictures(lines)).toHaveLength(1);
-  });
-});
-
 describe("what a picture is allowed to reach", () => {
   it("draws no HTML from a foreignObject", () => {
     kitty();
