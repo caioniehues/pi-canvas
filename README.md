@@ -65,6 +65,7 @@ graphics terminals such as Ghostty and Rex do this. Use fullscreen mode to keep 
 ```sh
 bun install          # also installs the pre-commit hook that runs `bun run check`
 bun run check        # typecheck, lint (warnings fail), format check, unit tests
+bun run e2e          # end-to-end: real pi in tmux and on a pty, with the scripted mock model
 ```
 
 The bundled font is a DejaVu Sans subset; its licence is in `assets/fonts/LICENSE-DejaVu.txt`.
