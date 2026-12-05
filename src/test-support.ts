@@ -136,7 +136,12 @@ export interface Loaded {
 
 /** A pi run: one `on` registry and a UI that records warnings. */
 export function fakePi(
-  options: { readonly cwd?: string; readonly expanded?: () => boolean } = {},
+  options: {
+    readonly cwd?: string;
+    readonly expanded?: () => boolean;
+    /** The theme the session reports, or undefined for a pi with no theme. */
+    readonly theme?: unknown;
+  } = {},
 ): Loaded {
   const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
   const warnings: string[] = [];
@@ -147,6 +152,7 @@ export function fakePi(
         if (type === "warning") warnings.push(message);
       },
       getToolsExpanded: options.expanded ?? (() => false),
+      theme: options.theme,
     },
   };
   const api = {

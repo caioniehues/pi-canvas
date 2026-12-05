@@ -1,3 +1,4 @@
+import { rgbColor } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFigures } from "./index.ts";
 import {
@@ -12,7 +13,7 @@ import {
   renderReply,
   reply,
 } from "../test-support.ts";
-import { countOpaquePixels } from "./png-probe.ts";
+import { countOpaquePixels, hasColor } from "./png-probe.ts";
 
 const BAR = `\`\`\`chart
 type: bar
@@ -94,6 +95,27 @@ describe("a Chart fence in an assistant reply", () => {
 });
 
 describe("the picture of a Chart fence", () => {
+  it("draws the bars in the colors of the session theme", async () => {
+    kitty();
+    // A light theme with one series color canvas could not have guessed.
+    loaded = fakePi({
+      theme: {
+        appearance: "light",
+        colors: {
+          text: rgbColor(26, 26, 26),
+          muted: rgbColor(92, 92, 102),
+          borderMuted: rgbColor(200, 200, 206),
+          accent: rgbColor(59, 111, 212),
+        },
+      },
+    });
+    makeFigures()(loaded.api);
+    await loaded.start();
+    const [picture] = pictures(renderReply(reply(BAR), 100));
+    expect(hasColor(picture?.base64 ?? "", "#3b6fd4")).toBe(true);
+    expect(hasColor(picture?.base64 ?? "", "#7aa2f7")).toBe(false);
+  });
+
   it("draws the bars and the labels, not an empty canvas", () => {
     kitty();
     install();
