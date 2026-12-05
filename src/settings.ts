@@ -20,3 +20,15 @@ export function figuresEnabled(): boolean {
     return true;
   }
 }
+
+/** Whether cards may draw. A missing, unreadable or malformed file leaves the default: on. */
+export function cardsEnabled(): boolean {
+  try {
+    const parsed = JSON.parse(readFileSync(join(getAgentDir(), "canvas.json"), "utf8")) as {
+      cards?: { enabled?: unknown };
+    } | null;
+    return parsed?.cards?.enabled !== false;
+  } catch {
+    return true;
+  }
+}

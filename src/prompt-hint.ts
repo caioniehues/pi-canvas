@@ -6,7 +6,7 @@
  * mode, RPC mode and a text terminal pay no tokens for it.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { figuresEnabled } from "./settings.ts";
+import { cardsEnabled, figuresEnabled } from "./settings.ts";
 
 /**
  * What the model may write, in about 80 tokens: an SVG fence, a Chart fence with pi-unicode-charts' types, a table
@@ -21,6 +21,37 @@ Prefer these to ASCII art.`;
 
 /** The section pi tags the hint with, so turning figures off removes exactly this text. */
 export const HINT_SECTION = "canvas_figures";
+
+/**
+ * What a codemode script should say about itself, in about 45 tokens. The comment is the only thing a **Codemode
+ * card** can use as a title, so the model writes it in the language of the user's request.
+ */
+export const CODEMODE_TITLE_HINT = `Start every codemode script with a one-line \`// <what this script does>\` comment in the language the user writes in. The user sees it as the script's title. A \`// @options:\` line, when used, stays first and the comment follows it.`;
+
+/** The section pi tags the codemode title request with. */
+export const CODEMODE_TITLES_SECTION = "codemode_titles";
+
+/**
+ * Registers the `before_agent_start` handler for the codemode title request. Cards draw only in an interactive run,
+ * and the request is only useful while pi's codemode tool is active.
+ */
+export function installCodemodeTitles(pi: ExtensionAPI): void {
+  pi.on("before_agent_start", (event, ctx) => {
+    const options = event.systemPromptOptions;
+    if (ctx.mode !== "tui" || !cardsEnabled() || !pi.getActiveTools().includes("codemode")) {
+      delete options.sections[CODEMODE_TITLES_SECTION];
+      return;
+    }
+    // A forced system prompt replaces the whole prompt, so a section would never reach the model.
+    if (options.forceSystemPrompt !== undefined) {
+      if (!options.forceSystemPrompt.includes(CODEMODE_TITLE_HINT)) {
+        options.forceSystemPrompt = `${options.forceSystemPrompt}\n\n${CODEMODE_TITLE_HINT}`;
+      }
+      return;
+    }
+    options.sections[CODEMODE_TITLES_SECTION] = CODEMODE_TITLE_HINT;
+  });
+}
 
 /**
  * Registers the `before_agent_start` handler. `canDrawPictures` reports both the terminal capability and pi's

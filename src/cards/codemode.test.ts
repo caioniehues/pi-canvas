@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   draw,
+  fgOf,
   loadCards,
   plain,
   preparePiTheme,
@@ -10,10 +14,26 @@ import {
   text,
 } from "./test-support.ts";
 
-const { card, emit } = loadCards();
-const codemode = card("codemode");
-
 preparePiTheme();
+
+let originalAgentDir: string | undefined;
+
+beforeEach(() => {
+  originalAgentDir = process.env.PI_CODING_AGENT_DIR;
+  // A fresh agent directory per test, so a canvas.json on this machine cannot change what a test reads.
+  process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), "canvas-agent-"));
+});
+
+afterEach(() => {
+  if (originalAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+  else process.env.PI_CODING_AGENT_DIR = originalAgentDir;
+});
+
+/** A fresh extension load, so the live calls of one test never reach the next. */
+function load() {
+  const { card, emit } = loadCards();
+  return { codemode: card("codemode"), emit };
+}
 
 /** A finished script: pi sends the header as one text block and the output as the next. */
 function finished(
@@ -27,6 +47,7 @@ function finished(
       text("Script completed\nWall time 0.0 seconds\nOutput:\n"),
       ...(output ? [text(output)] : []),
     ],
+    nestedCalls: options.nestedCalls,
   };
   return row;
 }
@@ -38,8 +59,56 @@ function bodyRows(lines: readonly string[]): string[] {
     .filter((line) => line.startsWith(" │"));
 }
 
+/** The action rows without the frame border, the tree branch and the status icon: what each row says. */
+function actionRows(lines: readonly string[]): string[] {
+  return bodyRows(lines)
+    .map((line) => line.slice(3, -2))
+    .filter((line) => line.startsWith("├─ ") || line.startsWith("└─ "))
+    .map((line) => line.slice(5).trimEnd());
+}
+
+/** The action rows without the time each call took, which the two sources report in their own way. */
+function summaries(rows: readonly string[]): string[] {
+  return rows.map((row) => row.replace(/\s+\d+(\.\d+)?(ms|s)$/, ""));
+}
+
+/** The title request a run with this canvas.json sends, or undefined when it sends none. */
+async function titleHintWith(settings: unknown): Promise<string | undefined> {
+  const dir = mkdtempSync(join(tmpdir(), "canvas-agent-"));
+  writeFileSync(join(dir, "canvas.json"), JSON.stringify(settings));
+  process.env.PI_CODING_AGENT_DIR = dir;
+  const { emit } = load();
+  const options = { sections: {} as Record<string, string>, forceSystemPrompt: undefined };
+  await emit("before_agent_start", {
+    type: "before_agent_start",
+    messageType: "user",
+    prompt: "raise the retry limits",
+    systemPrompt: "You are pi.",
+    systemPromptOptions: options,
+  });
+  return options.sections.codemode_titles;
+}
+
+/** One nested call, as the finished call's record keeps it. */
+function record(
+  id: number,
+  name: string,
+  args: Record<string, unknown>,
+  extra: { status?: "ok" | "error"; durationMs?: number; error?: string } = {},
+) {
+  return {
+    id: `call-1/${id}`,
+    name,
+    arguments: args,
+    status: extra.status ?? ("ok" as const),
+    durationMs: extra.durationMs ?? 0,
+    ...(extra.error === undefined ? {} : { error: extra.error }),
+  };
+}
+
 describe("codemode card", () => {
   it("shows the script's opening comment as the title", () => {
+    const { codemode } = load();
     const row = finished("// Raise the retry limits\nconst limit = 3;", "done");
     const lines = plain(draw(codemode, row, 80)).split("\n");
 
@@ -48,6 +117,7 @@ describe("codemode card", () => {
   });
 
   it("draws one row per started nested call while the script runs, updated as events arrive", async () => {
+    const { codemode, emit } = load();
     const row = running({ code: "// Raise the retry limits\nawait tools.bash('make')" });
     await emit("tool_execution_start", {
       type: "tool_execution_start",
@@ -85,5 +155,235 @@ describe("codemode card", () => {
 
     expect(ended).toContain("$ make lint");
     expect(ended).toContain("176ms");
+  });
+
+  it("draws the same rows from the finished nestedCalls record alone, with no events", async () => {
+    const live = load();
+    const row = running({ code: "// Raise the retry limits" });
+    await live.emit("tool_execution_start", {
+      type: "tool_execution_start",
+      toolCallId: "call-1/1",
+      toolName: "bash",
+      args: { command: "make lint" },
+      parentToolCallId: "call-1",
+    });
+    await live.emit("tool_execution_start", {
+      type: "tool_execution_start",
+      toolCallId: "call-1/2",
+      toolName: "read",
+      args: { path: "src/a.ts", offset: 1, limit: 5 },
+      parentToolCallId: "call-1",
+    });
+    const drawnLive = summaries(actionRows(draw(live.codemode, row, 80)));
+
+    const finishedRun = load();
+    const settledRow = finished("// Raise the retry limits", "", {
+      nestedCalls: {
+        calls: [
+          record(1, "bash", { command: "make lint" }),
+          record(2, "read", { path: "src/a.ts", offset: 1, limit: 5 }),
+        ],
+        complete: true,
+      },
+    });
+    const drawnFinal = summaries(actionRows(draw(finishedRun.codemode, settledRow, 80)));
+
+    expect(drawnLive).toEqual(["$ make lint", "read src/a.ts:1-5"]);
+    expect(drawnFinal).toEqual(drawnLive);
+  });
+
+  it("folds two consecutive edits to one file into one row with their combined diff", async () => {
+    const { codemode, emit } = load();
+    const path = "/project/src/retry.ts";
+    const diffs = [
+      "  9 const retries = 3;\n-10 const limit = 2000;\n+10 const limit = 4000;",
+      "+11 const backoff = 2;",
+    ];
+    for (const [index, diff] of diffs.entries()) {
+      const id = `call-1/${index + 1}`;
+      const args = { path, edits: [{ oldText: "limit = 2000", newText: "limit = 4000" }] };
+      await emit("tool_execution_start", {
+        type: "tool_execution_start",
+        toolCallId: id,
+        toolName: "edit",
+        args,
+        parentToolCallId: "call-1",
+      });
+      await emit("tool_execution_end", {
+        type: "tool_execution_end",
+        toolCallId: id,
+        toolName: "edit",
+        result: { content: [text("ok")], details: { path, diff } },
+        isError: false,
+        durationMs: 120,
+        parentToolCallId: "call-1",
+      });
+    }
+    const row = finished("// Raise the retry limits", "", {
+      nestedCalls: {
+        calls: [
+          record(1, "edit", { path, edits: [] }, { durationMs: 120 }),
+          record(2, "edit", { path, edits: [] }, { durationMs: 120 }),
+        ],
+        complete: true,
+      },
+    });
+    const drawn = plain(draw(codemode, row, 80));
+
+    expect(drawn.match(/src\/retry\.ts/g)).toHaveLength(1);
+    expect(drawn).toContain("2 edits");
+    expect(drawn).toContain("const backoff = 2;");
+    expect(drawn).toContain("+2");
+    expect(drawn).toContain("\u22121");
+  });
+
+  it("draws a failed nested call and a warning border, and totals the run in the bottom border", async () => {
+    const { codemode, emit } = load();
+    const calls = [
+      { id: "call-1/1", name: "bash", args: { command: "make lint" }, isError: false },
+      { id: "call-1/2", name: "read", args: { path: "src/missing.ts" }, isError: true },
+    ];
+    for (const call of calls) {
+      await emit("tool_execution_start", {
+        type: "tool_execution_start",
+        toolCallId: call.id,
+        toolName: call.name,
+        args: call.args,
+        parentToolCallId: "call-1",
+      });
+      await emit("tool_execution_end", {
+        type: "tool_execution_end",
+        toolCallId: call.id,
+        toolName: call.name,
+        result: { content: [text(call.isError ? "File not found: src/missing.ts" : "ok")] },
+        isError: call.isError,
+        durationMs: 20,
+        parentToolCallId: "call-1",
+      });
+    }
+    const row = finished("// Raise the retry limits", "recovered", {
+      durationMs: 900,
+      nestedCalls: {
+        calls: [
+          record(1, "bash", { command: "make lint" }, { durationMs: 20 }),
+          record(
+            2,
+            "read",
+            { path: "src/missing.ts" },
+            {
+              status: "error",
+              durationMs: 20,
+              error: "File not found: src/missing.ts",
+            },
+          ),
+        ],
+        complete: true,
+      },
+    });
+    const lines = draw(codemode, row, 80);
+    const drawn = plain(lines);
+
+    expect(drawn.split("\n")[0]).toContain("\u26a0 Codemode: Raise the retry limits");
+    expect(lines[0]).toContain(fgOf("warning"));
+    expect(drawn).toMatch(/\u2718 read src\/missing\.ts/);
+    expect(drawn).toContain("File not found: src/missing.ts");
+    expect(drawn.split("\n").at(-1)).toContain("2 actions \u00b7 1 failed \u00b7 0.90s");
+  });
+
+  it("says an incomplete nestedCalls record is incomplete, not a full list", () => {
+    const { codemode } = load();
+    const row = finished("// Raise the retry limits", "", {
+      nestedCalls: {
+        calls: [
+          record(1, "bash", { command: "echo 1" }),
+          record(2, "bash", { command: "echo 2" }),
+          record(3, "bash", { command: "echo 3" }),
+        ],
+        complete: false,
+      },
+    });
+    const drawn = plain(draw(codemode, row, 80));
+
+    expect(drawn).toContain("3 actions");
+    expect(drawn).toContain("incomplete record");
+  });
+
+  it("shows the script, every row, the whole diff and the whole output once expanded", async () => {
+    const { codemode, emit } = load();
+    const path = "/project/src/retry.ts";
+    const diff = Array.from({ length: 12 }, (_, index) => `+${index + 1} added ${index + 1}`).join(
+      "\n",
+    );
+    const args = { path, edits: [] };
+    await emit("tool_execution_start", {
+      type: "tool_execution_start",
+      toolCallId: "call-1/1",
+      toolName: "edit",
+      args,
+      parentToolCallId: "call-1",
+    });
+    await emit("tool_execution_end", {
+      type: "tool_execution_end",
+      toolCallId: "call-1/1",
+      toolName: "edit",
+      result: { content: [text("ok")], details: { path, diff } },
+      isError: false,
+      durationMs: 10,
+      parentToolCallId: "call-1",
+    });
+    const calls = [
+      record(1, "edit", args),
+      ...Array.from({ length: 10 }, (_, index) =>
+        record(index + 2, "bash", { command: `echo ${index + 2}` }),
+      ),
+    ];
+    const output = Array.from({ length: 6 }, (_, index) => `output ${index + 1}`).join("\n");
+    const collapsed = finished("// Raise the retry limits\nconst limit = 3;", output, {
+      nestedCalls: { calls, complete: true },
+    });
+    const drawnCollapsed = plain(draw(codemode, collapsed, 80));
+
+    expect(drawnCollapsed).toContain("2 earlier actions");
+    expect(drawnCollapsed).not.toContain("echo 3");
+    expect(drawnCollapsed).toContain("added 8");
+    expect(drawnCollapsed).not.toContain("added 9");
+    expect(drawnCollapsed).toContain("output 3");
+    expect(drawnCollapsed).not.toContain("output 4");
+
+    collapsed.expanded = true;
+    const drawnExpanded = plain(draw(codemode, collapsed, 80));
+
+    expect(drawnExpanded).toContain("Script");
+    expect(drawnExpanded).toContain("const limit = 3;");
+    expect(drawnExpanded).toContain("Actions");
+    expect(drawnExpanded).toContain("echo 10");
+    expect(drawnExpanded).not.toContain("earlier actions");
+    for (let line = 1; line <= 12; line++) {
+      expect(drawnExpanded).toMatch(new RegExp(`added ${line}\\b`));
+    }
+    for (let line = 1; line <= 6; line++) expect(drawnExpanded).toContain(`output ${line}`);
+    expect(drawnExpanded).not.toContain("more lines");
+  });
+
+  it("asks the model to title each script when cards are on", async () => {
+    const { emit } = load();
+    const options = { sections: {} as Record<string, string>, forceSystemPrompt: undefined };
+    await emit("before_agent_start", {
+      type: "before_agent_start",
+      messageType: "user",
+      prompt: "raise the retry limits",
+      systemPrompt: "You are pi.",
+      systemPromptOptions: options,
+    });
+
+    expect(options.sections.codemode_titles).toContain("// <what this script does>");
+    expect(options.sections.codemode_titles).toContain("// @options:");
+  });
+
+  it("stays out with cards disabled, and still reaches the model with figures disabled", async () => {
+    expect(await titleHintWith({ cards: { enabled: false } })).toBeUndefined();
+    expect(await titleHintWith({ figures: { enabled: false } })).toContain(
+      "// <what this script does>",
+    );
   });
 });

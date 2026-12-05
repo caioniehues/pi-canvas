@@ -2,7 +2,9 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { CardBuilder } from "../card.ts";
+import { installCodemodeTitles } from "../../prompt-hint.ts";
 import { createCodemodeCard } from "./card.ts";
+import { ChangeLog, readChange } from "./changes.ts";
 import { LiveCalls } from "./live.ts";
 import { lastOutputLine } from "./summarize.ts";
 
@@ -26,7 +28,12 @@ function textOf(result: unknown): string {
  */
 export function createCodemode(pi: ExtensionAPI): CardBuilder {
   const live = new LiveCalls();
-  pi.on("session_start", () => live.clear());
+  const changes = new ChangeLog();
+  installCodemodeTitles(pi);
+  pi.on("session_start", () => {
+    live.clear();
+    changes.clear();
+  });
   pi.on("tool_execution_start", (event) => {
     if (event.parentToolCallId) {
       live.start(event.parentToolCallId, event.toolCallId, event.toolName, event.args);
@@ -41,15 +48,18 @@ export function createCodemode(pi: ExtensionAPI): CardBuilder {
       );
     }
   });
-  pi.on("tool_execution_end", (event) => {
+  pi.on("tool_execution_end", (event, ctx) => {
     if (!event.parentToolCallId) return;
-    live.end(
+    const call = live.end(
       event.parentToolCallId,
       event.toolCallId,
       event.isError ? "error" : "ok",
       event.durationMs,
       event.isError ? textOf(event.result) : undefined,
     );
+    if (event.isError) return;
+    const change = readChange(event.toolName, call?.args, event.result, ctx.cwd);
+    if (change !== undefined) changes.record(event.parentToolCallId, event.toolCallId, change);
   });
-  return createCodemodeCard(live);
+  return createCodemodeCard(live, changes);
 }
