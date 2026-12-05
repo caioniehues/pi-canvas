@@ -5,6 +5,7 @@
  * one-line reason. The source is sanitized first (`sanitize.ts`), so no external file or URL is loaded. Text is drawn
  * with the system fonts plus the bundled DejaVu Sans subset, so a label never disappears on a bare machine.
  */
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Resvg, type ResvgRenderOptions } from "@resvg/resvg-js";
 import { sanitizeSvg } from "./sanitize.ts";
@@ -16,6 +17,29 @@ export const MAX_PICTURE_PIXELS = 4_000_000;
 export const FALLBACK_FONT = fileURLToPath(
   new URL("../../assets/fonts/DejaVuSans-subset.ttf", import.meta.url),
 );
+
+/**
+ * System fonts to draw labels with, when the machine has them, in rough order of preference per platform.
+ *
+ * resvg's own system font scan (`loadSystemFonts`) spends about 0.4 s starting fontconfig and walking the font
+ * directories on every renderer it builds. Building this list once keeps a picture under 5 ms.
+ */
+const SYSTEM_FONTS = [
+  "/usr/share/fonts/TTF/DejaVuSans.ttf",
+  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+  "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+  "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+  "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+  "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+  "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+  "/System/Library/Fonts/Helvetica.ttc",
+  "/System/Library/Fonts/Supplemental/Arial.ttf",
+  "C:\\Windows\\Fonts\\segoeui.ttf",
+  "C:\\Windows\\Fonts\\arial.ttf",
+];
+
+/** The system fonts this machine has, then the bundled one, so a label always finds a glyph. */
+const FONT_FILES = [...SYSTEM_FONTS.filter((path) => existsSync(path)), FALLBACK_FONT];
 
 export interface RasterOptions {
   /** The widest picture to produce, in pixels. */
@@ -52,8 +76,8 @@ function failure(error: string): RasterResult {
 function rendererFor(svg: string, fitToWidth?: number): Resvg {
   const options: ResvgRenderOptions = {
     font: {
-      loadSystemFonts: true,
-      fontFiles: [FALLBACK_FONT],
+      loadSystemFonts: false,
+      fontFiles: FONT_FILES,
       defaultFontFamily: "DejaVu Sans",
     },
     logLevel: "off",
