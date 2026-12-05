@@ -44,7 +44,7 @@ export interface InternalsReport {
 }
 
 /** The instance fields the patch reads and writes. Nothing else about the class is used. */
-interface Probe {
+interface Shape {
   contentContainer?: { children?: unknown; clear?: unknown };
   lastMessage?: unknown;
   markdownTheme?: unknown;
@@ -52,15 +52,15 @@ interface Probe {
   markdownSlots?: unknown;
 }
 
-function probeAssistantMessage(internals: FigureInternals, missing: string[]): void {
+function checkAssistantMessage(internals: FigureInternals, missing: string[]): void {
   const component = internals.AssistantMessageComponent;
   if (typeof component.prototype?.updateContent !== "function") {
     missing.push("AssistantMessageComponent.updateContent");
     return;
   }
-  let instance: Probe;
+  let instance: Shape;
   try {
-    instance = new component(undefined as never) as unknown as Probe;
+    instance = new component(undefined as never) as unknown as Shape;
   } catch {
     missing.push("AssistantMessageComponent");
     return;
@@ -77,7 +77,7 @@ function probeAssistantMessage(internals: FigureInternals, missing: string[]): v
   if (!Object.hasOwn(instance, "outputPad")) missing.push("AssistantMessageComponent.outputPad");
 }
 
-function probeImage(internals: FigureInternals, missing: string[]): void {
+function checkImage(internals: FigureInternals, missing: string[]): void {
   if (typeof internals.Image !== "function") {
     missing.push("Image");
     return;
@@ -96,7 +96,7 @@ function saneCellSize(value: unknown): boolean {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
-function probeTerminal(internals: FigureInternals, missing: string[]): void {
+function checkTerminal(internals: FigureInternals, missing: string[]): void {
   if (typeof internals.getCapabilities !== "function") missing.push("getCapabilities");
   if (typeof internals.getCellDimensions !== "function") {
     missing.push("getCellDimensions");
@@ -110,10 +110,10 @@ function probeTerminal(internals: FigureInternals, missing: string[]): void {
 /** Reports whether the patched method and the pi-tui image API still have the shape figures rely on. */
 export function checkInternals(internals: FigureInternals): InternalsReport {
   const missing: string[] = [];
-  probeAssistantMessage(internals, missing);
+  checkAssistantMessage(internals, missing);
   if (typeof internals.Markdown !== "function") missing.push("Markdown");
   if (typeof internals.Spacer !== "function") missing.push("Spacer");
-  probeImage(internals, missing);
-  probeTerminal(internals, missing);
+  checkImage(internals, missing);
+  checkTerminal(internals, missing);
   return { ok: missing.length === 0, missing };
 }

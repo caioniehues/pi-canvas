@@ -3,7 +3,7 @@
  *
  * A closed `svg` fence becomes a picture when the terminal draws pictures and the rasterizer accepts it. A Markdown
  * image whose target is a file on this machine becomes a picture the same way, and so does a closed `chart` fence. A
- * terminal without pictures shows a Chart fence as a Unicode chart. Once the reply is complete, a table that qualifies
+ * terminal without pictures shows a Chart fence as its Text fallback. Once the reply is complete, a table that qualifies
  * gets a Table chart after it. Everywhere else the reply stays the Markdown pi draws, a refused figure adds one line
  * that says why, and an invalid or unfinished Chart fence stays exactly as it is.
  */
@@ -12,7 +12,7 @@ import { parseChartFence } from "../chart/parse.ts";
 import { findTables, parseTableChart } from "../chart/table.ts";
 import type { ChartSpec } from "../chart/spec.ts";
 import { chartSvg } from "../chart/svg.ts";
-import { chartText } from "../chart/unicode.ts";
+import { chartText } from "../chart/text-fallback.ts";
 import type { FiguresSettings } from "../settings.ts";
 import { splitFences } from "./fences.ts";
 import type { FigureInternals } from "./internals.ts";
@@ -58,7 +58,7 @@ function codeSpan(line: string): string {
   return `${fence}${padding}${content}${padding}${fence}`;
 }
 
-/** The Unicode chart of a spec as Markdown: one code span per line, each ending in a hard line break. */
+/** A spec's Text fallback as Markdown: one code span per line, each ending in a hard line break. */
 function chartMarkdown(spec: ChartSpec): string | undefined {
   const lines = chartText(spec, MAX_COLUMNS);
   if (lines.length === 0) return undefined;
@@ -257,7 +257,7 @@ export function makeHook(
           const svg = pictures ? chartSvg(spec, palette()) : undefined;
           const raster = svg === undefined ? undefined : rasterizeSvg(svg, options);
           if (svg === undefined || raster === undefined || !raster.ok) {
-            // No pictures, or a picture the rasterizer refused: the Unicode chart still shows the data.
+            // No pictures, or a picture the rasterizer refused: the Text fallback still shows the data.
             segments.push({ kind: "markdown", text: chartMarkdown(spec) ?? block.fence });
             continue;
           }

@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { makeFigures } from "./index.ts";
 import {
+  countOpaquePixels,
+  pixelAt,
   fakePi,
   type Loaded,
   kitty,
@@ -18,7 +20,6 @@ import {
   reply,
   useImageTranscoder,
 } from "../test-support.ts";
-import { countOpaquePixels, pixelAt } from "./png-probe.ts";
 
 /** The pictures committed beside this test, which stand for the files a reply points at. */
 const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));

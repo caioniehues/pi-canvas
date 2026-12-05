@@ -114,9 +114,10 @@ export function rasterizeSvg(source: string, options: RasterOptions): RasterResu
   let width: number;
   let height: number;
   try {
-    const probe = rendererFor(svg);
-    width = probe.width;
-    height = probe.height;
+    // resvg reads the source's own size before it draws, which is what the limit and the fit are measured against.
+    const sizing = rendererFor(svg);
+    width = sizing.width;
+    height = sizing.height;
   } catch {
     return remember(key, failure("the SVG could not be read"));
   }

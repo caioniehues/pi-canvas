@@ -287,7 +287,7 @@ describe("when pi's internals change", () => {
     await broken.shutdown();
   });
 
-  it("draws the reply as pi does and warns once when the image probe moved", async () => {
+  it("draws the reply as pi does and warns once when an image internal moved", async () => {
     kitty();
     const broken = fakePi();
     makeFigures({ internals: { getImageDimensions: undefined as never } })(broken.api);

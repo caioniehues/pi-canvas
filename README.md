@@ -46,7 +46,7 @@ Apr -3
 - A `series: Read, Write` line followed by one value per series on each row draws grouped bars, one line per series, or
   one color per series in the legend.
 - Chart colors come from the active pi theme on a transparent background, so a chart follows a dark or a light theme.
-- A terminal without pictures shows the chart as Unicode text instead.
+- A terminal without pictures shows the chart's Text fallback instead: the same shape, drawn in text.
 - An invalid or unfinished Chart fence stays exactly as pi draws it: a chart never hides content.
 
 A Markdown image whose target is a file on this machine is drawn as a picture too:

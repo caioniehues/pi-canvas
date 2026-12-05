@@ -7,6 +7,7 @@ import { AssistantMessageComponent, getMarkdownTheme } from "@earendil-works/pi-
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFigures } from "./index.ts";
 import {
+  countOpaquePixels,
   type Loaded,
   fakePi,
   kitty,
@@ -19,7 +20,6 @@ import {
   reply,
   setExpanded,
 } from "../test-support.ts";
-import { countOpaquePixels } from "./png-probe.ts";
 
 const TABLE = [
   "| Day | Requests |",

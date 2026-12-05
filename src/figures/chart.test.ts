@@ -2,6 +2,8 @@ import { rgbColor } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFigures } from "./index.ts";
 import {
+  countOpaquePixels,
+  hasColor,
   fakePi,
   kitty,
   type Loaded,
@@ -13,7 +15,6 @@ import {
   renderReply,
   reply,
 } from "../test-support.ts";
-import { countOpaquePixels, hasColor } from "./png-probe.ts";
 
 const BAR = `\`\`\`chart
 type: bar
@@ -61,7 +62,7 @@ describe("a Chart fence in an assistant reply", () => {
     expect(drawn).toContain("Done.");
   });
 
-  it("draws a Unicode chart when the terminal draws no pictures", () => {
+  it("draws the Text fallback when the terminal draws no pictures", () => {
     noImages();
     install();
     const drawn = plain(renderReply(reply(`Here:\n\n${BAR}\n\nDone.`), 100)).join("\n");

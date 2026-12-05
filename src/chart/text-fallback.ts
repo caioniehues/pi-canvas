@@ -1,9 +1,9 @@
 /**
- * The Text fallback of a Chart fence: the chart as Unicode text, for a terminal that draws no pictures.
+ * The Text fallback of a Chart fence: the chart drawn as text, for a terminal that draws no pictures.
  *
  * The drawing is adapted from `@howaboua/pi-unicode-charts` 0.1.6 (`src/chart.ts`, MIT, Copyright (c) 2026 Howaboua).
  * The original is unchanged where possible: the same plot rows, glyphs, number format and label placement, so an old
- * session draws the same shape. A pie has no Unicode drawing of its own, so it falls back to bars, and a chart of
+ * session draws the same shape. A pie has no text drawing of its own, so it falls back to bars, and a chart of
  * several series draws one small chart per series, under the series name.
  */
 import type { ChartSpec } from "./spec.ts";
@@ -348,7 +348,7 @@ function renderHeatmap(rows: readonly HeatRow[], width: number): string[] {
   return lines;
 }
 
-/** The chart as Unicode lines, at most 80 columns wide. */
+/** The chart as text lines, at most 80 columns wide. */
 export function chartText(spec: ChartSpec, availableWidth: number): readonly string[] {
   if (!Number.isFinite(availableWidth) || availableWidth < MINIMUM_WIDTH) return [];
   const width = Math.min(MAXIMUM_WIDTH, Math.floor(availableWidth));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChartSpec } from "./spec.ts";
-import { chartText } from "./unicode.ts";
+import { chartText } from "./text-fallback.ts";
 
 const BAR: ChartSpec = {
   kind: "bar",
@@ -9,7 +9,7 @@ const BAR: ChartSpec = {
   series: [{ name: "", values: [-4, 6, 12] }],
 };
 
-describe("a chart as Unicode text", () => {
+describe("the Text fallback of a Chart fence", () => {
   it("draws eight plot rows, a baseline and the labels under it", () => {
     const lines = chartText(BAR, 60);
     // The title, eight plot rows, the baseline and the row labels.

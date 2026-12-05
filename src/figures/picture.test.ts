@@ -2,6 +2,7 @@ import { AssistantMessageComponent, getMarkdownTheme } from "@earendil-works/pi-
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFigures } from "./index.ts";
 import {
+  countOpaquePixels,
   control,
   fakePi,
   type Loaded,
@@ -13,7 +14,6 @@ import {
   renderReply,
   reply,
 } from "../test-support.ts";
-import { countOpaquePixels } from "./png-probe.ts";
 
 const BLUE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#3355ff"/></svg>';
