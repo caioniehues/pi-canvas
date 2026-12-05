@@ -1,10 +1,13 @@
 /**
  * Glyphs every card shares: frame corners, status icons, spinner frames, tree connectors and text punctuation.
- * The sets follow pi-fast-tui's icon mode: `ascii` swaps every box-drawing and symbol glyph for plain ASCII.
+ * The sets are pi-fast-tui's `unicode` and `ascii` card glyphs plus oh-my-pi's `nerd` preset: `ascii` swaps every
+ * box-drawing and symbol glyph for plain ASCII, and `nerd` draws Nerd Font icons.
  */
 
+import type { CardIconMode } from "../settings.ts";
+
 /** Which glyph set the cards draw with. */
-export type CardGlyphMode = "unicode" | "ascii";
+export type CardGlyphMode = CardIconMode;
 
 /** Characters for card frames. */
 export interface BoxGlyphs {
@@ -86,6 +89,24 @@ const UNICODE: GlyphSet = {
   text: { sep: " · ", ellipsis: "…", minus: "−", lineBreak: " ↵ ", chevron: " › ", dash: "—" },
 };
 
+const NERD: GlyphSet = {
+  box: { ...UNICODE.box },
+  spinner: [...UNICODE.spinner],
+  tree: { ...UNICODE.tree },
+  bracket: { ...UNICODE.bracket },
+  // Nerd Font private-use icons, from oh-my-pi's `nerd` symbol preset.
+  status: {
+    pending: "\uf254",
+    running: "\uf110",
+    success: "\uf00c",
+    error: "\uf00d",
+    warning: "\uf12a",
+    info: "\uf129",
+  },
+  marks: { cancelled: "\uf04d", edit: "\uea73" },
+  text: { ...UNICODE.text },
+};
+
 const ASCII: GlyphSet = {
   box: {
     topLeft: "+",
@@ -100,10 +121,20 @@ const ASCII: GlyphSet = {
   spinner: ["|", "/", "-", "\\"],
   tree: { branch: "|-", last: "`-", vertical: "|" },
   bracket: { left: "<", right: ">" },
-  status: { pending: "o", running: "~", success: "+", error: "x", warning: "!", info: "*" },
-  marks: { cancelled: "/", edit: "~" },
+  // omp's ascii status marks: bracketed, so a test that reads the plain text knows the mode at a glance.
+  status: {
+    pending: "[ ]",
+    running: "[~]",
+    success: "[+]",
+    error: "[-]",
+    warning: "[!]",
+    info: "[i]",
+  },
+  marks: { cancelled: "[#]", edit: "~" },
   text: { sep: " | ", ellipsis: "...", minus: "-", lineBreak: " \\n ", chevron: " > ", dash: "-" },
 };
+
+const SETS: Record<CardGlyphMode, GlyphSet> = { unicode: UNICODE, nerd: NERD, ascii: ASCII };
 
 /** Characters for card frames in the active glyph set. */
 export const BOX: BoxGlyphs = { ...UNICODE.box };
@@ -145,7 +176,7 @@ export function cardGlyphMode(): CardGlyphMode {
  */
 export function setCardGlyphMode(mode: CardGlyphMode): boolean {
   if (mode === activeMode) return false;
-  const set = mode === "ascii" ? ASCII : UNICODE;
+  const set = SETS[mode];
   Object.assign(BOX, set.box);
   Object.assign(TREE, set.tree);
   Object.assign(BRACKET, set.bracket);

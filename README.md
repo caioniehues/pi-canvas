@@ -102,6 +102,8 @@ the bottom border.
 - `mcp__*` tools and any tool that nothing else draws get a Generic card: the arguments inline in the top border,
   and the result as a JSON tree or a four-line preview that `ctrl+o` expands.
 - A tool that pi or another extension draws keeps its drawing, so canvas never hides a card another package draws.
+- Icons are Unicode by default; `cards.icons` switches to Nerd Font icons or to plain ASCII, which also turns the
+  frames and tree connectors into ASCII.
 
 Cards take their colors from the pi theme and their padding from the `outputPad` setting. The codemode card is the
 next ticket.
@@ -117,6 +119,11 @@ canvas reads `canvas.json` in pi's agent directory: `~/.pi/agent`, or the direct
     "enabled": true,
     "tableCharts": true,
     "maxRows": 30
+  },
+  "cards": {
+    "enabled": true,
+    "icons": "unicode",
+    "exclude": []
   }
 }
 ```
@@ -124,12 +131,16 @@ canvas reads `canvas.json` in pi's agent directory: `~/.pi/agent`, or the direct
 - `figures.enabled` (default `true`): off keeps pi's own drawing of every reply.
 - `figures.tableCharts` (default `true`): off keeps a table of numbers a plain table.
 - `figures.maxRows` (default `30`, a whole number from 1 to 60): the tallest a Figure is drawn.
+- `cards.enabled` (default `true`): off keeps pi's own drawing of every tool.
+- `cards.icons` (default `"unicode"`, or `"nerd"` and `"ascii"`): the symbols cards draw with; `ascii` also turns
+  the frames and tree connectors into ASCII.
+- `cards.exclude` (default `[]`): tool names that always keep pi's own drawing, such as `["bash"]`.
 
-The cards settings are the next ticket.
-
-`/canvas` opens these settings in pi's settings list; each change is written to the file and the next reply uses it,
-with no restart. A missing file is not a problem: canvas uses the defaults. One invalid value discards the whole file,
-so canvas uses the defaults and shows one warning. A file edited by hand takes effect at the next `/reload`.
+`/canvas` opens these settings in pi's settings list; each change is written to the file and the next reply or new
+card row uses it, with no restart. `/canvas` toggles `figures.enabled` and `cards.enabled` and cycles
+`cards.icons`; `cards.exclude` is a file-only setting. A missing file is not a problem: canvas uses the defaults.
+One invalid value discards the whole file, so canvas uses the defaults and shows one warning. A file edited by hand
+takes effect at the next `/reload`.
 
 ## Load it
 
