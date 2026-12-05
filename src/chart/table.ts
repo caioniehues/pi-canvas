@@ -21,7 +21,7 @@ const DELIMITER_CELL = /^:?-+:?$/u;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** A number a table cell holds, with its unit applied: `1.2k` is 1200, `12%` and `250ms` keep their value. */
-export function parseCellNumber(cell: string): number | undefined {
+function parseCellNumber(cell: string): number | undefined {
   const match = NUMERIC_CELL.exec(cell.trim());
   const digits = match?.[2];
   if (digits === undefined) return undefined;
@@ -86,9 +86,9 @@ export function findTables(text: string): readonly MarkdownTable[] {
 function tableAt(lines: readonly string[], start: number): MarkdownTable | undefined {
   const header = lines[start] ?? "";
   const delimiter = lines[start + 1] ?? "";
+  const headerCells = splitCells(header);
   const delimiterCells = splitCells(delimiter);
-  if (splitCells(header).length < 2) return undefined;
-  if (delimiterCells.length !== splitCells(header).length) return undefined;
+  if (headerCells.length < 2 || delimiterCells.length !== headerCells.length) return undefined;
   if (!delimiterCells.every((cell) => DELIMITER_CELL.test(cell))) return undefined;
   if (!header.includes("|") || !delimiter.includes("|")) return undefined;
   let end = start + 1;
@@ -111,6 +111,7 @@ function ordered(labels: readonly string[]): boolean {
   return numbers.every((value, at) => at === 0 || (value ?? 0) > (numbers[at - 1] ?? 0));
 }
 
+/** The chart a table Markdown draws, or undefined when the table does not qualify. */
 export function parseTableChart(markdown: string): ChartSpec | undefined {
   const lines = markdown.trim().split(/\r?\n/u);
   const header = splitCells(lines[0] ?? "");
@@ -134,7 +135,7 @@ export function parseTableChart(markdown: string): ChartSpec | undefined {
 
   // A column may miss some of its cells: the chart keeps the rows where every drawn column has a number.
   const kept = rows.flatMap((_, row) =>
-    columns.every((c) => c.values[row] !== undefined) ? [row] : [],
+    columns.every((column) => column.values[row] !== undefined) ? [row] : [],
   );
   if (kept.length < MIN_ROWS) return undefined;
   const keptLabels = kept.map((row) => labels[row] ?? "");

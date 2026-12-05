@@ -3,8 +3,9 @@
  *
  * A closed `svg` fence becomes a picture when the terminal draws pictures and the rasterizer accepts it. A Markdown
  * image whose target is a file on this machine becomes a picture the same way, and so does a closed `chart` fence. A
- * terminal without pictures shows a Chart fence as a Unicode chart. Everywhere else the reply stays the Markdown pi
- * draws, a refused figure adds one line that says why, and an invalid or unfinished Chart fence stays exactly as it is.
+ * terminal without pictures shows a Chart fence as a Unicode chart. Once the reply is complete, a table that qualifies
+ * gets a Table chart after it. Everywhere else the reply stays the Markdown pi draws, a refused figure adds one line
+ * that says why, and an invalid or unfinished Chart fence stays exactly as it is.
  */
 import { DARK_PALETTE, type ChartPalette } from "../chart/palette.ts";
 import { parseChartFence } from "../chart/parse.ts";
@@ -170,7 +171,7 @@ function markdownSegments(
   tableCharts: boolean,
   internals: FigureInternals,
   options: RasterOptions,
-  palette: ChartPalette,
+  palette: () => ChartPalette,
 ): readonly Segment[] {
   const tables = tableCharts ? findTables(text) : [];
   if (tables.length === 0) return [{ kind: "markdown", text }];
@@ -180,7 +181,7 @@ function markdownSegments(
   for (const table of tables) {
     const spec = parseTableChart(table.markdown);
     if (spec === undefined) continue;
-    const svg = chartSvg(spec, palette);
+    const svg = chartSvg(spec, palette());
     const raster = rasterizeSvg(svg, options);
     if (!raster.ok) continue;
     // The table stays in the reply; the chart is drawn after the row that ends it.
@@ -221,9 +222,7 @@ export function makeHook(
               segments.push(imageSegment(run, cwd(), internals, pictures));
               continue;
             }
-            segments.push(
-              ...markdownSegments(run.text, tableCharts, internals, options, palette()),
-            );
+            segments.push(...markdownSegments(run.text, tableCharts, internals, options, palette));
           }
           continue;
         }
