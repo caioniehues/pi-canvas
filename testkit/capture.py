@@ -16,10 +16,12 @@ import termios
 import threading
 import time
 
-# The escape sequences a terminal acts on instead of showing: CSI, OSC, the charset and keypad switches.
+# The escape sequences a terminal acts on instead of showing: CSI, OSC, the Kitty APC and the charset and keypad
+# switches. Stripping the APC keeps a picture's base64 payload out of a text assertion.
 ANSI = re.compile(
     r"\x1b\[[0-9;]*[A-Za-z]"
     r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"
+    r"|\x1b_G[^\x1b]*(?:\x1b\\|\x07)"
     r"|\x1b[()][A-Za-z0-9]"
     r"|\x1b[=>]"
 )
@@ -101,10 +103,6 @@ class Pi:
                 break
             time.sleep(0.05)
         raise Timeout(f"timeout waiting for {what}; the screen held:\n{self.text()[-2000:]}")
-
-    def wait_text(self, needle, timeout=25):
-        """Wait until the user can read `needle`, whatever escape sequences split it in the stream."""
-        self.wait_for(lambda data: needle in plain(data), timeout, repr(needle))
 
     def type(self, value):
         """Type into pi's editor and press Enter, as a user does."""
