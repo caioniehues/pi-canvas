@@ -1,0 +1,3 @@
+listening 18802
+request model=burst effort=medium prompt=script /tmp/dbgroot/steps-1.json
+script turn 0
