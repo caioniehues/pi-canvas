@@ -7,17 +7,25 @@
  * can call codemode.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { FiguresSettings } from "./settings.ts";
 
 /**
  * What the model may write, in about 80 tokens: an SVG fence, a Chart fence with pi-unicode-charts' types, a table
- * that becomes a chart, and a local image. gpt-tokenizer counts 99 tokens (o200k_base).
+ * that becomes a chart when that setting is on, and a local image. gpt-tokenizer counts 99 tokens (o200k_base) with
+ * the Table chart sentence, 81 without it.
  */
-export const PROMPT_HINT = `Figures draw pictures in your reply:
+const HINT_START = `Figures draw pictures in your reply:
 - \`\`\`svg: a self-contained SVG, no external files or URLs.
-- \`\`\`chart: \`type: bar|line|scatter|sparkline|heatmap|pie\`, optional \`title:\`, \`series: A, B\`, \`data:\` rows \`Label value\`.
-- A numbers table (2-40 rows, labels first) is charted automatically.
+- \`\`\`chart: \`type: bar|line|scatter|sparkline|heatmap|pie\`, optional \`title:\`, \`series: A, B\`, \`data:\` rows \`Label value\`.`;
+const TABLE_CHARTS = "\n- A numbers table (2-40 rows, labels first) is charted automatically.";
+const HINT_END = `
 - \`![alt](path)\` shows a local image.
 Prefer these to ASCII art.`;
+
+/** The hint for the figures settings in force: a setting that is off promises nothing the reply would not draw. */
+export function promptHint(figures: FiguresSettings): string {
+  return `${HINT_START}${figures.tableCharts ? TABLE_CHARTS : ""}${HINT_END}`;
+}
 
 /** The section pi tags the hint with, so turning figures off removes exactly this text. */
 export const HINT_SECTION = "canvas_figures";
@@ -55,26 +63,28 @@ export function installCodemodeTitles(pi: ExtensionAPI, cardsOn: () => boolean):
 
 /**
  * Registers the `before_agent_start` handler. `canDrawPictures` reports both the terminal capability and pi's
- * `terminal.showImages` setting; with `figuresOn`, they decide whether the hint is sent.
+ * `terminal.showImages` setting; with the figures settings, they decide whether a hint is sent and what it says.
  */
 export function installPromptHint(
   pi: ExtensionAPI,
   canDrawPictures: () => boolean,
-  figuresOn: () => boolean,
+  figures: () => FiguresSettings,
 ): void {
   pi.on("before_agent_start", (event, ctx) => {
     const options = event.systemPromptOptions;
-    if (ctx.mode !== "tui" || !canDrawPictures() || !figuresOn()) {
+    const settings = figures();
+    if (ctx.mode !== "tui" || !canDrawPictures() || !settings.enabled) {
       delete options.sections[HINT_SECTION];
       return;
     }
+    const hint = promptHint(settings);
     // A forced system prompt replaces the whole prompt, so a section would never reach the model.
     if (options.forceSystemPrompt !== undefined) {
-      if (!options.forceSystemPrompt.includes(PROMPT_HINT)) {
-        options.forceSystemPrompt = `${options.forceSystemPrompt}\n\n${PROMPT_HINT}`;
+      if (!options.forceSystemPrompt.includes(hint)) {
+        options.forceSystemPrompt = `${options.forceSystemPrompt}\n\n${hint}`;
       }
       return;
     }
-    options.sections[HINT_SECTION] = PROMPT_HINT;
+    options.sections[HINT_SECTION] = hint;
   });
 }

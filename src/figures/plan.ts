@@ -90,11 +90,6 @@ function refusal(target: string, reason: string): string {
   return `\`image: ${target.replaceAll("`", "'")} ${reason}\``;
 }
 
-/** The source Ctrl+O shows below a Local image: the Markdown line the model wrote, drawn as code. */
-function sourceLine(line: string): string {
-  return ["```md", line, "```"].join("\n");
-}
-
 /** What a terminal without pictures shows in place of a Local image: its name, its size and its dimensions. */
 function label(image: LocalImage): string {
   return `[Image: ${image.name} ${formatBytes(image.bytes)} ${image.widthPx}x${image.heightPx}]`;
@@ -159,7 +154,8 @@ function imageSegment(
   return {
     kind: "figure",
     key: loaded.key,
-    source: sourceLine(run.line),
+    // Ctrl+O shows the file's path, which a user can read and copy; the Markdown line stays in the session.
+    source: codeSpan(loaded.image.path),
     create: () =>
       new internals.Image(
         image.base64,

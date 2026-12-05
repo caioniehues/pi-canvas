@@ -117,6 +117,15 @@ describe("the Prompt hint", () => {
     expect(countTokens(hint)).toBeLessThanOrEqual(100);
   });
 
+  it("leaves out the Table chart sentence with table charts off, still within 100 tokens", async () => {
+    settingsFile({ figures: { tableCharts: false } });
+    const hint = (await run(load())).sections.canvas_figures ?? "";
+
+    expect(hint).toContain("```chart");
+    expect(hint).not.toContain("table");
+    expect(countTokens(hint)).toBeLessThanOrEqual(100);
+  });
+
   it("reaches a run with a forced system prompt, which bypasses the sections", async () => {
     const options = await run(load(), { forceSystemPrompt: "You are terse." });
     expect(options.forceSystemPrompt).toContain("```svg");

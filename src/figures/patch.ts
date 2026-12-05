@@ -18,8 +18,9 @@ export type Segment =
       readonly kind: "figure";
       readonly key: string;
       /**
-       * The Figure's source as Markdown (the fence text, the table, or the image line): drawn in place of the picture
-       * while the Markdown above it is not fully shown (ADR 0003), and below the picture when the reply is expanded.
+       * The Figure's source as Markdown (the fence text, the table, or the image's path): drawn in place of the
+       * picture while the Markdown above it is not fully shown (ADR 0003), and below the picture when the reply is
+       * expanded.
        */
       readonly source: string;
       readonly create: () => Component;

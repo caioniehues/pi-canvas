@@ -121,18 +121,21 @@ describe("an expanded Figure", () => {
     expect(plain(later.render(120)).join("\n")).toContain("<rect");
   });
 
-  it("draws the Markdown line as the source of a Local image", () => {
+  it("draws the path as the source of a Local image", () => {
     kitty();
     install();
-    const image = `![alt text](${join(FIXTURES, "plot.png")})`;
+    const file = join(FIXTURES, "plot.png");
+    const image = `![alt text](${file})`;
     const drawn = component(`A plot:\n\n${image}`);
     expect(plain(drawn.render(120)).join("\n")).not.toContain("plot.png");
     setExpanded(drawn, true);
     const lines = drawn.render(120);
     expect(pictureLines(lines)).toHaveLength(1);
     const text = plain(lines).join("\n");
-    expect(text).toContain("plot.png");
-    expect(text.indexOf("A plot:")).toBeLessThan(text.indexOf("plot.png"));
+    expect(text).toContain(file);
+    // The path a user can copy, not the whole Markdown line the model wrote.
+    expect(text).not.toContain("![alt text]");
+    expect(text.indexOf("A plot:")).toBeLessThan(text.indexOf(file));
   });
 
   it("draws the source a new Figure kind carries", () => {

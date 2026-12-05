@@ -61,7 +61,7 @@ export function makeFigures(options: FiguresOptions = {}): (pi: ExtensionAPI) =>
     installPromptHint(
       pi,
       () => internals.getCapabilities().images !== null && images,
-      () => store.current().figures.enabled,
+      () => store.current().figures,
     );
     pi.on("session_start", (_event, ctx) => {
       warnInvalid(store, (message) => ctx.ui.notify(message, "warning"));
