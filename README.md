@@ -1,0 +1,50 @@
+# canvas
+
+Figures and cards for [pi](https://pi.dev): diagrams and charts drawn in a reply, tool calls drawn as cards, in the
+style of oh-my-pi. canvas changes what you see, never what the session or the model holds.
+
+Built for pi 1.8.x. If a pi update moves an internal canvas patches, the affected part turns itself off with one
+warning instead of breaking the session.
+
+## Figures
+
+A closed `svg` fence in an assistant reply becomes a picture:
+
+````
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80">
+  <text x="10" y="40" font-size="24">Hello canvas</text>
+</svg>
+```
+````
+
+- The picture is at most the content width or 100 columns wide, at most 30 rows tall, and is drawn again at the new
+  size when the terminal width changes.
+- A terminal without pictures, a source over 200 KB, a picture over 4 megapixels and an invalid SVG all keep the code
+  pi would draw; a refused fence adds one line that says why.
+- No SVG source loads anything: external `href`s and `<foreignObject>` are dropped before drawing.
+- Text draws with the system fonts plus a bundled fallback font.
+
+Chart fences, table charts, local images and cards are the next tickets.
+
+## Load it
+
+```sh
+pi -e ./figures.ts
+```
+
+Or add the checkout to `packages` in `~/.pi/agent/settings.json`.
+
+## Known limit
+
+In regular (not fullscreen) mode, a picture placed directly can disappear from the terminal's own scrollback. Kitty
+graphics terminals such as Ghostty and Rex do this. Use fullscreen mode to keep pictures in the transcript.
+
+## Develop
+
+```sh
+bun install          # also installs the pre-commit hook that runs `bun run check`
+bun run check        # typecheck, lint (warnings fail), format check, unit tests
+```
+
+The bundled font is a DejaVu Sans subset; its licence is in `assets/fonts/LICENSE-DejaVu.txt`.

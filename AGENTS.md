@@ -17,3 +17,11 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 canvas is plain TypeScript, not Effect (ADR 0002). The per-frame code stays synchronous, and the prototype patch is installed once per process and dispatches through a hook slot (ADR 0001).
 
 Before you touch a pi internal (a patch target, the image API, tool-call events), read `docs/pi-internals.md`, and update it when you find a line has moved.
+
+## Toolchain
+
+- `bun install` runs `prepare`, which installs the pre-commit hook that runs `bun run check`.
+- `bun run check` runs tsgo (`tsc`), oxlint with warnings failing, the oxfmt check and the unit tests.
+- Unit tests sit next to their modules as `*.test.ts` and drive canvas through the seams the spec names, never through
+  private helpers. `src/test-support.ts` holds the seam A harness: a real pi `AssistantMessageComponent` with the
+  capability forced.
