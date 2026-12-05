@@ -5,6 +5,7 @@ The pty check proves what a terminal receives; the tmux check proves what the us
 """
 import json
 import os
+import re
 import time
 
 from canvas_pi import *
@@ -38,8 +39,10 @@ try:
     pi.ask(script([{"text": REPLY}]), "Done.")
     pi.settle()
     text = pi.text()
+    # The terminal wraps the warning at the screen edge, inside the words on a long agent directory,
+    # so the check reads the words with the padding a wrapped line carries between them.
     check("a malformed canvas.json shows a warning that names the file",
-          "canvas.json has an invalid value" in text, text[-1500:])
+          re.search(r"canvas\.json has an invalid\s+value", text) is not None, text[-2000:])
     sent = pi.pictures()
     check("a malformed canvas.json keeps the defaults, so the fence draws", sent >= 1,
           f"pictures sent: {sent}; the screen held:\n{pi.text()[-1500:]}")
@@ -62,4 +65,16 @@ typed(script([{"text": REPLY}]))
 screen = wait_for(r"Done\.")
 check("the reply after /canvas follows the new value, so the fence stays code",
       "```svg" in screen and "<rect" in screen, screen[-1500:])
+
+# Both entries in one pi: whichever one loads registers "/canvas", exactly once, so pi has no renamed duplicate.
+start_tmux(extra=cards_args())
+send("-l", "/canvas")
+screen = wait_for(r"/canvas")
+check("with both entries loaded, the command list holds one /canvas", "canvas:1" not in screen,
+      screen[-1500:])
+send("Enter")
+screen = wait_for(r"Table charts")
+check("the one /canvas opens the settings list with both entries loaded", "Figures" in screen,
+      screen[-1500:])
+send("Escape")
 finish()

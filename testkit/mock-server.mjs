@@ -70,7 +70,17 @@ http
     // (then it is served as a normal step)
     let step, turn;
     if (scenario === "script") {
-      const steps = JSON.parse(fs.readFileSync(text.trim().split(/\s+/)[1], "utf8"));
+      const file = text.trim().split(/\s+/)[1];
+      let steps;
+      try {
+        steps = JSON.parse(fs.readFileSync(file, "utf8"));
+      } catch (error) {
+        // A check whose prompt reached the wrong path would otherwise wait for a reply that never comes.
+        res.writeHead(400, { "content-type": "application/json" });
+        return res.end(
+          JSON.stringify({ error: { message: `mock: cannot read ${file}: ${error.message}` } }),
+        );
+      }
       turn = json.messages.slice(start + 1).filter((m) => m.role === "assistant").length;
       step = steps[turn] ?? { text: "script finished" };
       fs.appendFileSync(logFile, `script turn ${turn}\n`);

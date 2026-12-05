@@ -42,24 +42,49 @@ def editor_text():
     rules = [i for i, line in enumerate(lines) if line.strip() and set(line.strip()) == {"─"}]
     return "\n".join(lines[rules[-2] + 1:rules[-1]]) if len(rules) >= 2 else None
 
-def typed(text):
-    """Types text into pi's editor and submits it; fails when pi does not take it, so a check never goes on as if a
-    command ran. An Enter that a completion popup takes only completes the word, so a second Enter follows."""
-    send("-l", text); time.sleep(0.15); send("Enter")
-    for attempt in range(2):
-        if attempt: send("Enter")
-        t0 = time.time()
-        while time.time() - t0 < 1:
-            held = editor_text()
-            if held is None or text[:40] not in held: return  # a long line wraps in the editor: its start is enough
-            time.sleep(0.05)
+def typed(text, timeout=12):
+    """Types text into pi's editor and submits it, and returns only once the editor is empty.
+
+    Two things keep the same Enter from submitting. pi takes text during startup and puts it back in the editor with
+    "Startup is still in progress", and a completion menu for a path takes Enter to complete the path. Both leave the
+    draft in the editor, so press Enter again until the editor is empty. A completion that rewrote the draft is never
+    submitted: one Ctrl+C clears it (Ctrl+C twice in half a second would exit pi) and the text is typed again.
+    """
+    deadline = time.time() + timeout
+    rewrites = 0
+    while time.time() < deadline:
+        send("-l", text); time.sleep(0.2)
+        while time.time() < deadline:
+            send("Enter")
+            t0 = time.time()
+            while time.time() - t0 < 1:
+                held = editor_text()
+                if held is None or not held.strip(): return
+                time.sleep(0.05)
+            if text[:40] in held:  # a long line wraps in the editor: its start is enough
+                continue
+            rewrites += 1
+            if rewrites > 2:
+                raise RuntimeError(f"pi's completion rewrote {text!r} into {held.strip()!r} three times")
+            send("C-c"); time.sleep(0.7)
+            break
     raise RuntimeError(f"pi did not take {text!r}: the editor still holds {held.strip()!r}")
 
+
+def tmux_alive():
+    """Whether the check's tmux session still exists: a pi that crashed takes its pane with it."""
+    return subprocess.run(["tmux", "-f", TMUX_CONF, "has-session", "-t", S],
+                          capture_output=True).returncode == 0
+
 def wait_for(pat, timeout=25):
+    """Waits for a pattern on the screen, and fails at once when pi's session is gone: a crashed pi would otherwise
+    look like a slow one for the whole timeout."""
     t = time.time()
     while time.time() - t < timeout:
         c = cap()
         if re.search(pat, c): return c
+        if not tmux_alive():
+            raise Timeout(f"pi's session ended while waiting for {pat!r}\n" + c)
         time.sleep(0.05)
     raise Timeout(f"timeout waiting for {pat!r}\n" + cap())
 
