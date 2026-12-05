@@ -61,7 +61,23 @@ A Markdown image whose target is a file on this machine is drawn as a picture to
 - A remote image is never fetched: an `http(s)` one stays a link.
 - A terminal without pictures shows a one-line label with the file's name, size and dimensions.
 
-Table charts are the next tickets.
+A Markdown table whose first column holds labels and whose other columns hold numbers gets a chart after it, once the
+reply is complete:
+
+```md
+| Day | Requests |
+| --- | -------- |
+| Mon | 12       |
+| Tue | 30       |
+| Wed | 41       |
+```
+
+- A table qualifies when its first column holds labels, at least one other column holds a number in 80% of its cells,
+  and it has 2 to 40 rows. A cell may carry the unit `ms`, `%`, `$` or `k`.
+- Labels in order (ISO dates, years, rising numbers) draw a line chart; other labels draw grouped bars.
+- A column that holds no numbers is left out, and the table itself stays in the reply.
+- The chart is added only when the reply is complete, so a growing table never redraws its chart.
+- A terminal without pictures keeps the plain table.
 
 ## Cards
 
