@@ -6,7 +6,6 @@
  * mode, RPC mode and a text terminal pay no tokens for it.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { figuresEnabled } from "./settings.ts";
 
 /**
  * What the model may write, in about 80 tokens: an SVG fence, a Chart fence with pi-unicode-charts' types, a table
@@ -24,12 +23,16 @@ export const HINT_SECTION = "canvas_figures";
 
 /**
  * Registers the `before_agent_start` handler. `canDrawPictures` reports both the terminal capability and pi's
- * `terminal.showImages` setting, which together decide whether figures draw.
+ * `terminal.showImages` setting; with `figuresOn`, they decide whether the hint is sent.
  */
-export function installPromptHint(pi: ExtensionAPI, canDrawPictures: () => boolean): void {
+export function installPromptHint(
+  pi: ExtensionAPI,
+  canDrawPictures: () => boolean,
+  figuresOn: () => boolean,
+): void {
   pi.on("before_agent_start", (event, ctx) => {
     const options = event.systemPromptOptions;
-    if (ctx.mode !== "tui" || !canDrawPictures() || !figuresEnabled()) {
+    if (ctx.mode !== "tui" || !canDrawPictures() || !figuresOn()) {
       delete options.sections[HINT_SECTION];
       return;
     }

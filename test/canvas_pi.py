@@ -5,7 +5,7 @@ check's tmux session, for a check about what a user reads. Both read this check'
 `write_settings()` decides what pi's settings say. Run the check files through test/run.sh.
 """
 import json, os, shlex
-from harness import check, finish, start_pi, typed, wait_for  # noqa: F401  (a check file imports only this module)
+from harness import check, finish, send, start_pi, typed, wait_for  # noqa: F401  (a check file imports only this module)
 from capture import Pi
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -33,6 +33,11 @@ def write_settings(settings):
     """Put pi's settings in this check's agent dir; every pi started here reads them."""
     with open(os.path.join(AGENT, "settings.json"), "w") as f:
         json.dump(settings, f)
+
+def write_canvas(contents):
+    """Put canvas.json in this check's agent dir, as the user or /canvas writes it; a string is written as it is."""
+    with open(os.path.join(AGENT, "canvas.json"), "w") as f:
+        f.write(contents if isinstance(contents, str) else json.dumps(contents))
 
 def start(protocol="kitty"):
     """A fresh pi on its own pty, canvas loaded, the image capability forced (pi has none under tmux)."""

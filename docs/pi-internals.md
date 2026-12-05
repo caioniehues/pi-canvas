@@ -72,6 +72,15 @@ Checked against pi 1.8.0 (`@earendil-works/pi-coding-agent` and `@earendil-works
 - The notices a card splits off the bottom of a result, through `splitNotice` in `src/cards/tools/common.ts`: read appends `[Showing lines 9-10 of 40. Use offset=11 to continue.]` and `[N more lines in file. ...]` (`core/tools/read.js:259-270`); grep `[N matches limit reached. Use limit=...]` (`core/tools/grep.js:235`); find `[N results limit reached ...]` (`core/tools/find.js:107,275`); ls `[N entries limit reached. Use limit=...]` (`core/tools/ls.js:99`). Each tool also appends a `[<size> limit reached]` notice for the byte cap.
 - `core/tools/grep.js:157`: grep prints a match as `path:12: text` and a context row as `path-12- text`, which is what `parseGrep` splits. read, find and ls print one plain line per result.
 
+## The `/canvas` menu (what settings are drawn with)
+
+- `@earendil-works/pi-tui` exports `SettingsList` and the `SettingItem` type from its root (`index.d.ts:15`), so canvas builds the menu without a deep import. `pi.getSettingsListTheme()` is exported from the pi root (`index.d.ts:38`) and paints the list with the live theme, so canvas writes no theme code.
+- `docs/extensions.md` → `pi.registerCommand(name, { description, handler })` (line 1754) and `ctx.ui.custom(factory, { overlay: true })` (line 3077). The overlay keeps the transcript visible; the factory returns `{ capturesViewportInput: true, render, invalidate, handleInput }` and pi restores editor focus after `done()`.
+- `components/settings-list.js`: `values` on a row cycles on Enter or Space (`activateItem`, line 209), and every key comes from pi-tui's own `tui.select.*` bindings through `getKeybindings()` (line 228), so canvas reads no key itself. `onChange` gets the row's id and its new value; canvas writes the file inside it.
+- `core/extensions/types.d.ts:237` and `:242`: `ExtensionMode` is `"tui" | "rpc" | "json" | "print"` and `ctx.mode` holds it; `/canvas` opens only in `"tui"`.
+- `config.js:517`: `getAgentDir()` reads `PI_CODING_AGENT_DIR` (line 495) on every call and falls back to `~/.pi/agent`. Its own comment says never to cache it at module load, because `--agent-dir` sets the variable after the modules load; canvas calls it once per extension load.
+- `core/extensions/types.d.ts:96`: `ctx.ui.notify(message, type)` is a no-op in print and JSON runs, which is how one warning reaches the screen without breaking a headless run. The extension factory gets no context, so the settings warning is shown from the first `session_start`.
+
 ## Neighbours
 
 - pi-fluid patches `Markdown.prototype.render` (pi-fluid `src/patches.ts`) and paces streaming text through a Markdown transformer. Its "fully shown" signal for canvas is the ADR 0003 contract.

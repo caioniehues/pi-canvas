@@ -17,7 +17,7 @@ cleanup() {
 trap cleanup EXIT
 node ../testkit/mock-server.mjs & SERVER=$!
 sleep 0.5
-if [ $# -gt 0 ]; then run_files "$@"; else run_files t_svg_picture.py t_picture_off.py; fi
+if [ $# -gt 0 ]; then run_files "$@"; else run_files t_svg_picture.py t_picture_off.py t_settings.py; fi
 if grep -q . "$CANVAS_ROOT"/*/pi.err 2>/dev/null; then
 	echo "pi stderr:"
 	cat "$CANVAS_ROOT"/*/pi.err
