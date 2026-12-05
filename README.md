@@ -101,10 +101,15 @@ the bottom border.
 - `ctrl+o` (or a click in fullscreen mode) expands the card to the full output.
 - `mcp__*` tools and any tool that nothing else draws get a Generic card: the arguments inline in the top border,
   and the result as a JSON tree or a four-line preview that `ctrl+o` expands.
+- A codemode script gets a Codemode card: its opening `// comment` in the top border, one row per nested tool call
+  with its status and time, and the totals in the bottom border. Consecutive edits to one file fold into one row with
+  their diff, and failures stay in view. A script whose nested call failed draws a yellow border; the bottom border
+  totals the actions, changed files and lines, failures and time. `ctrl+o` shows the script, every row, the full diffs
+  and the full output.
 - A tool that pi or another extension draws keeps its drawing, so canvas never hides a card another package draws.
 
-Cards take their colors from the pi theme and their padding from the `outputPad` setting. The codemode card is the
-next ticket.
+Cards take their colors from the pi theme and their padding from the `outputPad` setting. While cards are on, the
+Prompt hint asks the model to start each codemode script with a `// title` comment, which becomes the card's title.
 
 ## Load it
 

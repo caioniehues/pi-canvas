@@ -188,7 +188,15 @@ function runCard(
         },
         theme,
       );
-      sections.push({ label: theme.fg("dim", "Output"), lines: pane.lines });
+      const details = input.result.details as { fullOutputPath?: unknown } | undefined;
+      const full = typeof details?.fullOutputPath === "string" ? details.fullOutputPath : undefined;
+      sections.push({
+        label: theme.fg("dim", "Output"),
+        lines:
+          full === undefined
+            ? pane.lines
+            : [...pane.lines, theme.fg("muted", `Full output: ${full}`)],
+      });
     }
   }
 

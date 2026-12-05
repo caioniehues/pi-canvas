@@ -1,11 +1,14 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setCardGlyphMode } from "./symbols.ts";
 import {
   draw,
   fgOf,
   loadCards,
+  newRow,
   plain,
   preparePiTheme,
   running,
@@ -47,6 +50,7 @@ function finished(
       text("Script completed\nWall time 0.0 seconds\nOutput:\n"),
       ...(output ? [text(output)] : []),
     ],
+    details: options.details,
     nestedCalls: options.nestedCalls,
   };
   return row;
@@ -195,11 +199,14 @@ describe("codemode card", () => {
   it("folds two consecutive edits to one file into one row with their combined diff", async () => {
     const { codemode, emit } = load();
     const path = "/project/src/retry.ts";
-    const diffs = [
-      "  9 const retries = 3;\n-10 const limit = 2000;\n+10 const limit = 4000;",
-      "+11 const backoff = 2;",
+    const results = [
+      {
+        patch:
+          "--- src/retry.ts\n+++ src/retry.ts\n@@ -9,2 +9,2 @@\n const retries = 3;\n-const limit = 2000;\n+const limit = 4000;",
+      },
+      { diff: "+11 const backoff = 2;" },
     ];
-    for (const [index, diff] of diffs.entries()) {
+    for (const [index, result] of results.entries()) {
       const id = `call-1/${index + 1}`;
       const args = { path, edits: [{ oldText: "limit = 2000", newText: "limit = 4000" }] };
       await emit("tool_execution_start", {
@@ -213,7 +220,7 @@ describe("codemode card", () => {
         type: "tool_execution_end",
         toolCallId: id,
         toolName: "edit",
-        result: { content: [text("ok")], details: { path, diff } },
+        result: { content: [text("ok")], details: { path, ...result } },
         isError: false,
         durationMs: 120,
         parentToolCallId: "call-1",
@@ -385,5 +392,73 @@ describe("codemode card", () => {
     expect(await titleHintWith({ figures: { enabled: false } })).toContain(
       "// <what this script does>",
     );
+  });
+
+  it("shows the last script lines while the model writes the script", () => {
+    const { codemode } = load();
+    const code = Array.from({ length: 12 }, (_, index) => `// step ${index + 1}`).join("\n");
+    const drawn = plain(draw(codemode, newRow({ code }), 80));
+
+    expect(drawn).toContain("step 12");
+    expect(drawn).not.toContain("step 4");
+    expect(drawn).toContain("12 lines");
+  });
+
+  it("points at the full output when pi truncated it", () => {
+    const { codemode } = load();
+    const row = finished("// Raise the retry limits", "the tail", {
+      details: { calls: [], fullOutputPath: "/tmp/script-output.txt" },
+    });
+    const drawn = plain(draw(codemode, row, 80));
+
+    expect(drawn).toContain("Full output: /tmp/script-output.txt");
+  });
+
+  it("keeps every line at the width it is given, wide characters included", () => {
+    const { codemode } = load();
+    const code = "// \u63d0\u9ad8\u91cd\u8bd5\u6b21\u6570\nconst limit = 3;";
+    const output = "\u4f60\u597d\u4e16\u754c \ud83d\ude80".repeat(20);
+    const row = finished(code, output, {
+      nestedCalls: {
+        calls: [
+          record(1, "bash", { command: "echo \u4f60\u597d \ud83d\ude80" }),
+          record(
+            2,
+            "read",
+            { path: "src/\u4f60\u597d.ts" },
+            { status: "error", error: "\u6ca1\u627e\u5230" },
+          ),
+        ],
+        complete: true,
+      },
+    });
+    for (const width of [8, 20, 40, 80, 120]) {
+      for (const expanded of [false, true]) {
+        row.expanded = expanded;
+        const lines = draw(codemode, row, width);
+        expect(lines.length, `${width} ${expanded}`).toBeGreaterThan(0);
+        for (const line of lines) {
+          expect(visibleWidth(line), `${width} ${expanded}`).toBe(width);
+        }
+      }
+    }
+  });
+
+  it("draws no character outside ASCII in the ascii glyph set", () => {
+    setCardGlyphMode("ascii");
+    const { codemode } = load();
+    const row = finished("// Raise the retry limits\nconst limit = 3;", "done", {
+      nestedCalls: {
+        calls: [
+          record(1, "bash", { command: "make lint" }),
+          record(2, "read", { path: "src/missing.ts" }, { status: "error", error: "not found" }),
+        ],
+        complete: true,
+      },
+    });
+    for (const expanded of [false, true]) {
+      row.expanded = expanded;
+      expect(plain(draw(codemode, row, 80))).not.toMatch(/[^\x20-\x7e\n]/);
+    }
   });
 });

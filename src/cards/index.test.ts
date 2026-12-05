@@ -41,4 +41,14 @@ describe("the tool renderer canvas registers", () => {
       /^ ╭─── ◌ plain_tool · a=1 ─+╮$/,
     );
   });
+
+  it("draws codemode as a Codemode card, not what pi's own codemode renderer draws", () => {
+    const piOwn: ToolRenderers = { renderCall: () => new Text("pi's codemode row", 0, 0) };
+    const resolved = renderer("codemode", () => piOwn);
+    expect(resolved).not.toBe(piOwn);
+    if (resolved === undefined) throw new Error("the codemode tool resolved to no card");
+    expect(
+      plain(draw(resolved, newRow({ code: "// Raise the retry limits" }))).split("\n")[0],
+    ).toContain("Codemode: Raise the retry limits");
+  });
 });

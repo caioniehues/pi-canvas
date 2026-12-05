@@ -1,9 +1,10 @@
 /**
- * The Prompt hint: a short system-prompt section that tells the model which Figures it can write in a reply.
+ * The Prompt hint: short system-prompt sections that tell the model what canvas can draw in a reply and how to title a
+ * codemode script. Each hint is a named section, so either one can be on while the other is off.
  *
- * This module is the one place the hint text lives, so a later ticket adds its request here (#14 adds the codemode
- * title). pi sends the hint only in an interactive run, when the terminal draws pictures and figures are on, so print
- * mode, RPC mode and a text terminal pay no tokens for it.
+ * pi sends the figures hint only in an interactive run, when the terminal draws pictures and figures are on, so print
+ * mode, RPC mode and a text terminal pay no tokens for it. The title request goes only to a run that draws cards and
+ * can call codemode.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { cardsEnabled, figuresEnabled } from "./settings.ts";
