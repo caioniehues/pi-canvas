@@ -10,9 +10,9 @@ import type { FiguresHook, Segment } from "./patch.ts";
 import { type RasterOptions, rasterizeSvg } from "./raster.ts";
 
 /** The widest a Figure may be drawn. */
-export const MAX_COLUMNS = 100;
+const MAX_COLUMNS = 100;
 /** The tallest a Figure may be drawn. */
-export const MAX_ROWS = 30;
+const MAX_ROWS = 30;
 
 /** A Figure is a PNG, so pi's Image never needs its text fallback. */
 const IMAGE_THEME = { fallbackColor: (text: string) => text };
