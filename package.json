@@ -17,7 +17,9 @@
     "fmt:check": "oxfmt --check",
     "test": "vitest run",
     "e2e": "test/run.sh",
-    "check": "bun run typecheck && bun run lint && bun run fmt:check && bun run test"
+    "check": "bun run typecheck && bun run lint && bun run fmt:check && bun run deadcode && bun run docs:check && bun run test",
+    "docs:check": "bun scripts/check-glossary.ts && bun scripts/check-pi-internals.ts",
+    "deadcode": "knip"
   },
   "dependencies": {
     "@resvg/resvg-js": "2.6.2"
@@ -25,8 +27,10 @@
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.8.0",
     "@earendil-works/pi-tui": "1.8.0",
+    "@silvia-odwyer/photon-node": "0.3.4",
     "@types/node": "^25.0.0",
     "gpt-tokenizer": "4.1.2",
+    "knip": "6.51.1",
     "marked": "18.0.11",
     "oxfmt": "0.80.0",
     "oxlint": "1.94.0",

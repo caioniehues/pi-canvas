@@ -246,7 +246,7 @@ export function setExpanded(component: object, expanded: boolean): void {
 }
 
 /** A command the extension registered: `/canvas` in canvas, and whatever a test invokes. */
-export interface FakeCommand {
+interface FakeCommand {
   readonly description?: string;
   readonly handler: (args: string, ctx: unknown) => unknown;
 }

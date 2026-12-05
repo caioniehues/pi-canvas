@@ -45,7 +45,7 @@ const DEFAULTS: Settings = {
 /** The tallest a Figure may be asked to be. Beyond this a "Figure" fills the screen and stops being one. */
 const MAX_ROWS_LIMIT = 60;
 
-export interface SettingsLoad {
+interface SettingsLoad {
   readonly settings: Settings;
   /** True when the file was there but a value was invalid, so the whole file was discarded. */
   readonly invalid: boolean;

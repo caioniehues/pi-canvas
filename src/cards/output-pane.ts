@@ -4,7 +4,7 @@ import type { Theme } from "@earendil-works/pi-coding-agent";
 import { TEXT } from "./symbols.ts";
 
 /** Which end of the output stays visible when it is capped. */
-export type PaneEdge = "head" | "tail";
+type PaneEdge = "head" | "tail";
 
 /** Output to cap and how. */
 export interface OutputPaneOptions {

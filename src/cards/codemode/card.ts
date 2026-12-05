@@ -31,7 +31,7 @@ const STREAMING_SCRIPT_LINES = 8;
 const SCRIPT_PREVIEW_LINES = 3;
 
 /** The part of a nested-call record this card reads, from the finished call's tool result message. */
-export interface NestedCallRecord {
+interface NestedCallRecord {
   id: string;
   name: string;
   /** Omitted when the call's arguments were over pi's size limit. */
@@ -42,7 +42,7 @@ export interface NestedCallRecord {
 }
 
 /** The bounded record pi keeps of the calls a tool made. */
-export interface NestedCalls {
+interface NestedCalls {
   calls: NestedCallRecord[];
   /** False when calls were dropped or their arguments omitted. */
   complete: boolean;

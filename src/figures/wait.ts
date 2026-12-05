@@ -24,7 +24,7 @@ const GLOBALS = globalThis as {
  * Whether the given Markdown has drawn all its text. True also when pi-fluid is absent, when its signal is malformed,
  * and when the signal throws: a Figure never gets stuck behind a signal canvas cannot read.
  */
-export function fullyShown(run: object | undefined): boolean {
+function fullyShown(run: object | undefined): boolean {
   if (run === undefined) return true;
   const signal = GLOBALS.__piFluid?.reveal;
   if (signal === null || typeof signal !== "object") return true;

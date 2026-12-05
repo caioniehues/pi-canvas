@@ -1,5 +1,5 @@
 /**
- * The test harness for seam B: the tool renderer that `registerToolRenderer` resolves, driven the way pi's tool row
+ * The test harness for seam B: the tool renderer that `registerToolRenderer` resolves, driven the way pi's `ToolExecutionComponent`
  * drives it. A test gives a row its arguments, its result and its lifecycle flags, renders it, and reads the lines a
  * user would see. Every `loadCards()` call owns a throwaway agent directory, so no test reads the user's
  * `canvas.json`.
@@ -30,7 +30,7 @@ export function preparePiTheme(): void {
 }
 
 /** The 256-color index the test theme paints a token with. */
-export function colorCode(token: string): number {
+function colorCode(token: string): number {
   let code = codes.get(token);
   if (code === undefined) {
     code = 16 + codes.size;
@@ -50,7 +50,7 @@ export function bgOf(token: string): string {
 }
 
 /** A theme whose tokens are distinct escape codes, so a test can tell which token painted what. */
-export const theme = {
+const theme = {
   fg: (token: string, value: string) => `${fgOf(token)}${value}\x1b[39m`,
   bg: (token: string, value: string) => `\x1b[48;5;${colorCode(token)}m${value}\x1b[49m`,
   getBgAnsi: (token: string) => `\x1b[48;5;${colorCode(token)}m`,
@@ -156,7 +156,7 @@ export function loadCards(options: LoadOptions = {}): Loaded {
   };
 }
 
-/** One tool row: the state pi keeps for it and the lifecycle flags pi reports. */
+/** One `ToolExecutionComponent`: the state pi keeps for it and the lifecycle flags pi reports. */
 export interface Row {
   state: Record<string, unknown>;
   args: unknown;
