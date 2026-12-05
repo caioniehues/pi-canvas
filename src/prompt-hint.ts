@@ -4,7 +4,7 @@
  *
  * pi sends the figures hint only in an interactive run, when the terminal draws pictures and figures are on, so print
  * mode, RPC mode and a text terminal pay no tokens for it. The title request goes only to a run that draws cards and
- * can call codemode.
+ * can call codemode or python-codemode's `code` tool.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { FiguresSettings } from "./settings.ts";
@@ -31,22 +31,27 @@ function promptHint(figures: FiguresSettings): string {
 const HINT_SECTION = "canvas_figures";
 
 /**
- * What a codemode script should say about itself, in about 45 tokens. The comment is the only thing a **Codemode
- * card** can use as a title, so the model writes it in the language of the user's request.
+ * What a script should say about itself: gpt-tokenizer counts 75 tokens (o200k_base). The comment is the only thing a **Codemode card** can use
+ * as a title, so the model writes it in the language of the user's request. A Python `code` call gets no Codemode
+ * card, and a `//` line is not Python, so the request names only the JavaScript and TypeScript calls.
  */
-const CODEMODE_TITLE_HINT = `Start every codemode script with a one-line \`// <what this script does>\` comment in the language the user writes in. The user sees it as the script's title. A \`// @options:\` line, when used, stays first and the comment follows it.`;
+const CODEMODE_TITLE_HINT = `Start every codemode script, and every JavaScript or TypeScript \`code\` call, with a one-line \`// <what this script does>\` comment in the language the user writes in. The user sees it as the script's title. A \`#!language\` line and a \`// @options:\` line, when used, stay first and the comment follows them.`;
 
 /** The section pi tags the codemode title request with. */
 const CODEMODE_TITLES_SECTION = "codemode_titles";
 
+/** The tools whose scripts a **Codemode card** draws: pi's codemode and python-codemode's merged `code` tool. */
+const SCRIPT_TOOLS = ["codemode", "code"];
+
 /**
  * Registers the `before_agent_start` handler for the codemode title request. Cards draw only in an interactive run,
- * and the request is only useful while pi's codemode tool is active. `cardsOn` reports `cards.enabled`.
+ * and the request is only useful while one of `SCRIPT_TOOLS` is active. `cardsOn` reports `cards.enabled`.
  */
 export function installCodemodeTitles(pi: ExtensionAPI, cardsOn: () => boolean): void {
   pi.on("before_agent_start", (event, ctx) => {
     const options = event.systemPromptOptions;
-    if (ctx.mode !== "tui" || !cardsOn() || !pi.getActiveTools().includes("codemode")) {
+    const active = pi.getActiveTools();
+    if (ctx.mode !== "tui" || !cardsOn() || !SCRIPT_TOOLS.some((tool) => active.includes(tool))) {
       delete options.sections[CODEMODE_TITLES_SECTION];
       return;
     }

@@ -121,14 +121,19 @@ the bottom border.
   with its status and time, and the totals in the bottom border. Consecutive edits to one file fold into one row with
   their diff, and failures stay in view. A script whose nested call failed draws a yellow border; the bottom border
   totals the actions, changed files and lines, failures and time. `ctrl+o` shows the script, every row, the full diffs
-  and the full output. The card keeps its diffs in the session, so a resumed session draws the same rows.
+  and the full output. The card keeps its diffs in the session, so a resumed session draws the same rows. While the
+  script runs, an Output section shows its newest `console.log` and `text()` lines as they arrive, which pi itself
+  holds back until the script ends.
+- The `code` tool of python-codemode's merged-tool prototype gets the same card for a JavaScript or TypeScript call;
+  a Python call keeps the tool's own drawing.
 - Any other tool that pi or another extension draws keeps its drawing; the Generic card fills only a gap nothing else
   draws, so canvas never hides a card another package draws.
 - Icons are Unicode by default; `cards.icons` switches to Nerd Font icons or to plain ASCII, which also turns the
   frames and tree connectors into ASCII.
 
 Cards take their colors from the pi theme and their padding from the `outputPad` setting. While cards are on, the
-Prompt hint asks the model to start each codemode script with a `// title` comment, which becomes the card's title.
+Prompt hint asks the model to start each codemode script, and each JavaScript or TypeScript `code` call, with a
+`// title` comment, which becomes the card's title.
 
 ## Settings
 

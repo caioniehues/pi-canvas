@@ -7,7 +7,7 @@ import type { CardBuilder, CardInput } from "../card.ts";
 import { isRecord } from "../format.ts";
 import type { FrameSection } from "../frame.ts";
 import { formatDuration, plural } from "../format.ts";
-import { formatOutputPane } from "../output-pane.ts";
+import { formatOutputPane, type PaneEdge } from "../output-pane.ts";
 import { MARKS, SPINNER_FRAMES, STATUS_GLYPHS, TEXT, TREE } from "../symbols.ts";
 import { type ChangeLog, type FileChange, mergeChanges } from "./changes.ts";
 import type { LiveCalls } from "./live.ts";
@@ -170,34 +170,14 @@ function runCard(
   }
   if (!input.isPartial && input.result) {
     if (output?.text) {
-      const color = input.isError ? "error" : "toolOutput";
-      const styled = output.text
-        .replace(/\t/g, "   ")
-        .split("\n")
-        .map((line) => theme.fg(color, line));
-      // Script output is often one long JSON line, so the preview counts wrapped rows.
-      const wrapped = expanded
-        ? styled
-        : styled.flatMap((line) => wrapTextWithAnsi(line, input.contentWidth));
-      const pane = formatOutputPane(
-        {
-          lines: wrapped,
-          expanded,
-          collapsedMaxLines: OUTPUT_PREVIEW_LINES,
-          expandHint: input.expandHint,
-        },
-        theme,
-      );
       const details = input.result.details as { fullOutputPath?: unknown } | undefined;
       const full = typeof details?.fullOutputPath === "string" ? details.fullOutputPath : undefined;
-      sections.push({
-        label: theme.fg("dim", "Output"),
-        lines:
-          full === undefined
-            ? pane.lines
-            : [...pane.lines, theme.fg("muted", `Full output: ${full}`)],
-      });
+      sections.push(outputSection(output.text, input, "head", full));
     }
+  } else if (input.executionStarted) {
+    // While the script runs, the output it printed so far, following the tail like omp's eval cells.
+    const printed = live.output(input.toolCallId);
+    if (printed) sections.push(outputSection(printed, input, "tail", undefined));
   }
 
   const changeList = groups.flatMap((group) => (group.change === undefined ? [] : [group.change]));
@@ -209,6 +189,42 @@ function runCard(
     footerMeta: footer(actions, changeList, durationMs, input.isPartial, theme),
     sections: sections.length > 0 ? sections : [{ lines: [] }],
     state: !input.isPartial && !input.isError && failed > 0 ? "warning" : undefined,
+  };
+}
+
+/** The script's output as a labeled section; a collapsed card shows the rows at `edge`. */
+function outputSection(
+  text: string,
+  input: CardInput,
+  edge: PaneEdge,
+  fullOutputPath: string | undefined,
+): FrameSection {
+  const { theme, expanded } = input;
+  const color = input.isError ? "error" : "toolOutput";
+  const styled = text
+    .replace(/\t/g, "   ")
+    .split("\n")
+    .map((line) => theme.fg(color, line));
+  // Script output is often one long JSON line, so the preview counts wrapped rows.
+  const wrapped = expanded
+    ? styled
+    : styled.flatMap((line) => wrapTextWithAnsi(line, input.contentWidth));
+  const pane = formatOutputPane(
+    {
+      lines: wrapped,
+      expanded,
+      collapsedMaxLines: OUTPUT_PREVIEW_LINES,
+      edge,
+      expandHint: input.expandHint,
+    },
+    theme,
+  );
+  return {
+    label: theme.fg("dim", "Output"),
+    lines:
+      fullOutputPath === undefined
+        ? pane.lines
+        : [...pane.lines, theme.fg("muted", `Full output: ${fullOutputPath}`)],
   };
 }
 

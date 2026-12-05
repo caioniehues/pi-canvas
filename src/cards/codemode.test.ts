@@ -1,9 +1,12 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { CodemodeSandbox } from "@earendil-works/pi-codemode";
+import type { ToolRenderers } from "@earendil-works/pi-coding-agent";
+import { Text, visibleWidth } from "@earendil-works/pi-tui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  bgOf,
   draw,
   fgOf,
   loadCards,
@@ -11,6 +14,7 @@ import {
   newRow,
   plain,
   preparePiTheme,
+  type Row,
   running,
   settled,
   type SettledOptions,
@@ -103,9 +107,12 @@ function summaries(rows: readonly string[]): string[] {
 }
 
 /** The title request a run with this canvas.json sends, or undefined when it sends none. */
-async function titleHintWith(settings: unknown): Promise<string | undefined> {
+async function titleHintWith(
+  settings: unknown,
+  activeTools?: readonly string[],
+): Promise<string | undefined> {
   // With cards off the codemode tool resolves to pi's drawing, so the load is used only for its events.
-  const { emit } = loadCards({ canvas: settings });
+  const { emit } = loadCards({ canvas: settings, activeTools });
   const options = { sections: {} as Record<string, string>, forceSystemPrompt: undefined };
   await emit("before_agent_start", {
     type: "before_agent_start",
@@ -502,6 +509,18 @@ describe("codemode card", () => {
     );
   });
 
+  it("asks for a title while only python-codemode's code tool is active", async () => {
+    const hint = await titleHintWith({}, ["read", "code"]);
+
+    expect(hint).toContain("// <what this script does>");
+    expect(hint).toContain("`code` call");
+    expect(hint).toContain("#!language");
+  });
+
+  it("stays out while neither codemode nor code is active", async () => {
+    expect(await titleHintWith({}, ["read", "bash"])).toBeUndefined();
+  });
+
   it("shows the last script lines while the model writes the script", () => {
     const { codemode } = load();
     const code = Array.from({ length: 12 }, (_, index) => `// step ${index + 1}`).join("\n");
@@ -567,5 +586,157 @@ describe("codemode card", () => {
       row.expanded = expanded;
       expect(plain(draw(codemode, row, 80))).not.toMatch(/[^\x20-\x7e\n]/);
     }
+  });
+});
+
+/** A sandbox like the one pi's codemode tool runs a script in, with one tool the test finishes when it chooses. */
+function gatedSandbox() {
+  const { promise, resolve } = Promise.withResolvers<string>();
+  const sandbox = new CodemodeSandbox({ tools: [{ name: "wait", execute: () => promise }] });
+  return { sandbox, open: () => resolve("ok") };
+}
+
+/** Draws the row until its text matches, or fails after two seconds. */
+async function drawUntil(renderers: ToolRenderers, row: Row, pattern: RegExp): Promise<string> {
+  const deadline = Date.now() + 2_000;
+  let screen = plain(draw(renderers, row, 80));
+  while (!pattern.test(screen) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    screen = plain(draw(renderers, row, 80));
+  }
+  return screen;
+}
+
+describe("live script output", () => {
+  it("shows what a running script printed before the script ends", async () => {
+    const { codemode, emit } = load();
+    const code =
+      '// Count to two\nconsole.log("one");\ntext("one, as text");\nawait tools.wait({});\ntext("two");';
+    await emit("tool_execution_start", {
+      toolCallId: "call-1",
+      toolName: "codemode",
+      args: { code },
+    });
+    const { sandbox, open } = gatedSandbox();
+    const run = sandbox.execute(code);
+    const row = running({ code });
+
+    const live = await drawUntil(codemode, row, /│ one, as text/);
+    expect(live).toContain("Output");
+    expect(live).toContain("│ one");
+    expect(live).toContain("│ one, as text");
+    expect(live).not.toContain("│ two");
+
+    open();
+    const result = await run;
+    await sandbox.close();
+    expect(result.ok).toBe(true);
+    expect(await drawUntil(codemode, row, /│ two/)).toContain("│ two");
+  });
+
+  it("shows the newest output lines of a long run, with the count of earlier ones", async () => {
+    const { codemode, emit } = load();
+    const code = 'for (let i = 1; i <= 6; i++) console.log("line " + i);\nawait tools.wait({});';
+    await emit("tool_execution_start", {
+      toolCallId: "call-1",
+      toolName: "codemode",
+      args: { code },
+    });
+    const { sandbox, open } = gatedSandbox();
+    const run = sandbox.execute(code);
+
+    const live = await drawUntil(codemode, running({ code }), /line 6/);
+    open();
+    await run;
+    await sandbox.close();
+    expect(live).toContain("3 earlier lines");
+    expect(live).not.toContain("│ line 3");
+    expect(live).toContain("line 4");
+  });
+
+  it("matches a script by its source when another script waits for its worker", async () => {
+    const { codemode, emit } = load();
+    const other = 'console.log("not mine");\nawait tools.wait({});';
+    const code = '// @options: {"timeout_ms": 5000}\nconsole.log("mine");\nawait tools.wait({});';
+    await emit("tool_execution_start", {
+      toolCallId: "call-2",
+      toolName: "codemode",
+      args: { code: other },
+    });
+    await emit("tool_execution_start", {
+      toolCallId: "call-1",
+      toolName: "codemode",
+      args: { code },
+    });
+    const { sandbox, open } = gatedSandbox();
+    // The sandbox receives the source without its options line, as pi's codemode tool hands it over.
+    const run = sandbox.execute('\nconsole.log("mine");\nawait tools.wait({});');
+
+    const live = await drawUntil(codemode, running({ code }), /│ mine/);
+    open();
+    await run;
+    await sandbox.close();
+    expect(live).toContain("│ mine");
+  });
+
+  it("stops reading sandbox output once the session shuts down", async () => {
+    const { codemode, emit } = load();
+    const code = 'console.log("after shutdown");';
+    await emit("session_shutdown", {});
+    await emit("tool_execution_start", {
+      toolCallId: "call-1",
+      toolName: "codemode",
+      args: { code },
+    });
+    const { sandbox } = gatedSandbox();
+    await sandbox.execute(code);
+    await sandbox.close();
+
+    // The card still shows the script itself; only an Output section would carry what the script printed.
+    expect(plain(draw(codemode, running({ code }), 80))).not.toContain("Output");
+  });
+});
+
+describe("code tool", () => {
+  it("draws a JavaScript call as a Codemode card titled by the script's comment", () => {
+    const { card } = load();
+    const row = finished("#!javascript\n// Read the config\nconst x = 1;", "done");
+    const lines = plain(draw(card("code"), row, 80));
+
+    expect(lines.split("\n")[0]).toContain("✔ Codemode: Read the config");
+    expect(lines).not.toContain("#!javascript");
+  });
+
+  it("shows the live output of a TypeScript call, whose stripped source only the sandbox sees", async () => {
+    const { card, emit } = load();
+    const args = {
+      language: "typescript",
+      code: 'const n: number = 1;\nconsole.log("typed " + n);\nawait tools.wait({});',
+    };
+    await emit("tool_execution_start", { toolCallId: "call-1", toolName: "code", args });
+    const { sandbox, open } = gatedSandbox();
+    const run = sandbox.execute(
+      'const n         = 1;\nconsole.log("typed " + n);\nawait tools.wait({});',
+    );
+
+    const live = await drawUntil(card("code"), running(args), /typed 1/);
+    open();
+    await run;
+    await sandbox.close();
+    expect(live).toContain("│ typed 1");
+  });
+
+  it("keeps the tool's own drawing for a Python call, on pi's tool background", () => {
+    const { renderer } = load();
+    const own: ToolRenderers = {
+      renderCall: () => new Text("python call", 0, 0),
+      renderResult: () => new Text("python result", 0, 0),
+    };
+    const code = renderer("code", () => own) as ToolRenderers;
+    const row = settled({ code: "#!python\nprint(1)" }, "1");
+    const lines = draw(code, row, 40);
+
+    expect(plain(lines)).toBe(["", " python call", " python result", ""].join("\n"));
+    expect(lines.every((line) => line.includes(bgOf("toolSuccessBg")))).toBe(true);
   });
 });

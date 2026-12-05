@@ -4,6 +4,7 @@
     "figures.ts",
     "cards.ts",
     "testkit/mock-provider.ts",
+    "test/codemode-extension.ts",
     "testkit/mock-server.mjs",
     "scripts/*.ts"
   ]

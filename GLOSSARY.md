@@ -35,7 +35,7 @@ The framed drawing of one tool call: the call in the top border, the result in t
 _Avoid_: tool box, tool row
 
 **Codemode card**:
-A **Card** for a codemode script, with one row for each tool call the script makes.
+A **Card** for a codemode script, with one row for each tool call the script makes and, while the script runs, the output it printed so far.
 
 **Generic card**:
 The **Card** for a tool that has no card of its own, such as an MCP tool.

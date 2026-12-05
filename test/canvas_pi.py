@@ -50,6 +50,10 @@ def cards_args():
     """pi's `-e` for canvas's cards entry, for a check about what a tool call draws."""
     return ["-e", os.path.join(ROOT, "cards.ts")]
 
+def codemode_args():
+    """pi's `-e` for its own codemode extension, which `--no-extensions` drops, and the tools that turn it on."""
+    return ["-e", os.path.join(ROOT, "test", "codemode-extension.ts"), "--tools", "read,bash,codemode"]
+
 def fluid_args():
     """pi's `-e` for the pi-fluid checkout in PI_FLUID: a Figure's wait is pi-fluid's to show (test/README.md)."""
     if not PI_FLUID:

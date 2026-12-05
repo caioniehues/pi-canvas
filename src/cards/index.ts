@@ -7,6 +7,7 @@
 import type { ToolRendererResolver, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import type { CardsSettings } from "../settings.ts";
 import { type CardBuilder, createCardRenderers } from "./card.ts";
+import { CODE_TOOL_NAME, createCodeRenderers } from "./codemode/code-tool.ts";
 import { CODEMODE_TOOL_NAME } from "./codemode/extension.ts";
 import { bashCard } from "./tools/bash.ts";
 import { editCard } from "./tools/edit.ts";
@@ -50,6 +51,10 @@ export function createResolver(
     // The codemode card needs the live call state, so the extension builds it once and hands it in.
     if (toolName === CODEMODE_TOOL_NAME) {
       return cached(toolName, () => createCardRenderers(codemode));
+    }
+    // python-codemode's merged tool runs its JavaScript in the codemode sandbox, so those calls get the same card.
+    if (toolName === CODE_TOOL_NAME) {
+      return cached(toolName, () => createCodeRenderers(codemode, next()));
     }
     const build = CARDS[toolName];
     if (build !== undefined) return cached(toolName, () => createCardRenderers(build));

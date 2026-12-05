@@ -14,11 +14,11 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ## Code
 
-canvas is plain TypeScript, not Effect (ADR 0002). The per-frame code stays synchronous, and the prototype patch is installed once per process and dispatches through a hook slot (ADR 0001).
+Drawing code is plain TypeScript (ADR 0002); new lifecycle code (binding and clearing a hook slot per extension load) uses Effect 4, as pi-fluid does (ADR 0004). The per-frame code stays synchronous, and every prototype patch is installed once per process and dispatches through a hook slot (ADR 0001).
 
 cards registers one tool renderer. It draws the tools canvas has a card for and returns `next()` for every other tool, so a tool that pi or another extension draws keeps that drawing. `mcp__*` tools are the one exception: pi's MCP extension draws those as one plain line, so canvas claims them for the Generic card. That covers a tool either way, connected or not, which is why a resumed session draws them like a live one.
 
-Before you touch a pi internal (a patch target, the image API, tool-call events), read `docs/pi-internals.md`, and update it when you find a line has moved.
+Before you touch a pi internal (a patch target, the image API, tool-call events, the codemode sandbox), read `docs/pi-internals.md`, and update it when you find a line has moved.
 
 ## Toolchain
 

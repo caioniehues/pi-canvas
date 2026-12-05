@@ -1,4 +1,5 @@
-// Nested calls a codemode script started in this session, with the output they streamed so far.
+// Nested calls a codemode script started in this session, with the output they streamed so far, and the output the
+// script itself printed while it runs.
 
 /** One nested call as pi's `tool_execution_*` events report it. */
 export interface LiveCall {
@@ -14,9 +15,58 @@ export interface LiveCall {
   tail?: string | undefined;
 }
 
-/** The nested calls of every script, keyed by the id of the codemode call that started them. */
+/** A running script: its source, for matching the sandbox worker that runs it, and the output it printed so far. */
+interface LiveScript {
+  /** The JavaScript the sandbox runs, or `undefined` when only the sandbox knows it (TypeScript after stripping). */
+  code: string | undefined;
+  /** True once a sandbox worker was matched to this script. */
+  attached: boolean;
+  output: string[];
+}
+
+/** A script source as the sandbox receives it: without the `// @options:` line. */
+function sandboxSource(code: string): string {
+  return code.replace(/^[ \t]*\/\/ @options:[^\n]*/, "").trim();
+}
+
+/** The nested calls and printed output of every running script, keyed by the id of the call that started it. */
 export class LiveCalls {
   private readonly parents = new Map<string, Map<string, LiveCall>>();
+  private readonly scripts = new Map<string, LiveScript>();
+
+  /** Follows a script that started running, so its sandbox worker can be matched to it. */
+  startScript(id: string, code: string | undefined): void {
+    this.scripts.set(id, {
+      code: code === undefined ? undefined : sandboxSource(code),
+      attached: false,
+      output: [],
+    });
+  }
+
+  /**
+   * The id of the script a new sandbox worker runs. The worker's source matches one script's source; when none
+   * matches and exactly one script still waits for its worker, the worker is that script's.
+   */
+  attachScript(workerCode: string): string | undefined {
+    const waiting = [...this.scripts].filter(([, script]) => !script.attached);
+    const source = workerCode.trim();
+    const match =
+      waiting.find(([, script]) => script.code === source) ??
+      (waiting.length === 1 ? waiting[0] : undefined);
+    if (match === undefined) return undefined;
+    match[1].attached = true;
+    return match[0];
+  }
+
+  /** Adds one `console.log` or `text()` item of a running script. */
+  appendOutput(id: string, text: string): void {
+    this.scripts.get(id)?.output.push(text);
+  }
+
+  /** The output a running script printed so far, one item per line. */
+  output(id: string): string {
+    return this.scripts.get(id)?.output.join("\n") ?? "";
+  }
 
   start(parentId: string, id: string, name: string, args: unknown): void {
     let calls = this.parents.get(parentId);
@@ -55,10 +105,12 @@ export class LiveCalls {
   /** Forget one finished script, so its rows come from the call's record from now on. */
   drop(parentId: string): void {
     this.parents.delete(parentId);
+    this.scripts.delete(parentId);
   }
 
   /** Forget every script, as a new or resumed session needs. */
   clear(): void {
     this.parents.clear();
+    this.scripts.clear();
   }
 }

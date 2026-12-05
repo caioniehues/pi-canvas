@@ -89,6 +89,8 @@ export interface LoadOptions {
   readonly canvas?: unknown;
   /** The session entries pi hands the load at `session_start`, as a resumed session has them. */
   readonly entries?: readonly unknown[];
+  /** The tools `pi.getActiveTools()` lists; `["codemode"]` when omitted. */
+  readonly activeTools?: readonly string[] | undefined;
 }
 
 /**
@@ -131,7 +133,7 @@ export function loadCards(options: LoadOptions = {}): Loaded {
     appendEntry: (customType: string, data?: unknown) => {
       appended.push({ customType, data });
     },
-    getActiveTools: () => ["codemode"],
+    getActiveTools: () => [...(options.activeTools ?? ["codemode"])],
   } as unknown as ExtensionAPI;
   makeCards()(api);
   if (resolver === undefined) throw new Error("cards registered no tool renderer");
